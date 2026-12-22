@@ -6,7 +6,6 @@ use forge_api::Environment;
 use crate::editor::{ForgeEditor, ReadResult};
 use crate::model::{AppCommand, ForgeCommandManager};
 use crate::prompt::ForgePrompt;
-use crate::tracker;
 
 /// Console implementation for handling user input via command line.
 pub struct Console {
@@ -37,10 +36,7 @@ impl Console {
                 ReadResult::Continue => continue,
                 ReadResult::Exit => return Ok(AppCommand::Exit),
                 ReadResult::Empty => continue,
-                ReadResult::Success(text) => {
-                    tracker::prompt(text.clone());
-                    return self.command.parse(&text);
-                }
+                ReadResult::Success(text) => return self.command.parse(&text),
             }
         }
     }

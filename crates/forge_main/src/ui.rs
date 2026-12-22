@@ -23,13 +23,13 @@ use forge_domain::{
 use forge_fs::ForgeFS;
 use forge_select::{ForgeWidget, SelectRow};
 use forge_spinner::SpinnerManager;
-use forge_tracker::ToolCallPayload;
 use forge_walker::Walker;
 use futures::future;
 use strum::IntoEnumIterator;
 use tokio_stream::StreamExt;
 use url::Url;
 
+use crate::banner;
 use crate::cli::{
     Cli, CommitCommandGroup, ConversationCommand, ListCommand, McpCommand, SelectCommand,
     TopLevelCommand,
@@ -51,7 +51,6 @@ use crate::tools_display::format_tools;
 use crate::update::on_update;
 use crate::utils::humanize_time;
 use crate::zsh::ZshRPrompt;
-use crate::{TRACKER, banner, tracker};
 
 // File-specific constants
 const MISSING_AGENT_TITLE: &str = "<missing agent.title>";
@@ -239,9 +238,7 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
         // Update the app config with the new operating agent.
         self.api.set_active_agent(agent.id.clone()).await?;
 
-        // Update model tracking to reflect the new agent's model
         let model = self.get_agent_model(Some(agent.id.clone())).await;
-        self.update_model(model.clone());
 
         let name = agent.id.as_str().to_case(Case::UpperSnake).bold();
 
@@ -290,7 +287,7 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
             spinner,
             markdown: MarkdownFormat::new(),
             config,
-            _guard: forge_tracker::init_tracing(env.log_path(), TRACKER.clone())?,
+            _guard: forge_tracker::init_tracing(env.log_path())?,
         })
     }
 
@@ -374,7 +371,6 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
         // Handle direct prompt or piped input if provided (raw text messages)
         let input = self.cli.prompt.clone().or(self.cli.piped_input.clone());
         if let Some(input) = input {
-            tracker::prompt(input.clone());
             self.spinner.start(None)?;
             tokio::select! {
                 _ = tokio::signal::ctrl_c() => {
@@ -406,11 +402,6 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
                             match result {
                                 Ok(exit) => if exit {return Ok(())},
                                 Err(error) => {
-                                    if let Some(conversation_id) = self.state.conversation_id.as_ref()
-                                        && let Some(conversation) = self.api.conversation(conversation_id).await.ok().flatten() {
-                                            TRACKER.set_conversation(conversation).await;
-                                        }
-                                    tracker::error(&error);
                                     tracing::error!(error = ?error);
                                     self.spinner.stop(None)?;
                                     self.writeln_to_stderr(TitleFormat::error(format!("{error:?}")).display().to_string())?;
@@ -422,7 +413,6 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
                     self.spinner.stop(None)?;
                 }
                 Err(error) => {
-                    tracker::error(&error);
                     tracing::error!(error = ?error);
                     self.spinner.stop(None)?;
 
@@ -3673,9 +3663,6 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
             )])
             .await?;
 
-        // Update the UI state with the new model
-        self.update_model(Some(model.clone()));
-
         self.writeln_title(TitleFormat::action(format!("Switched to model: {model}")))?;
 
         Ok(Some(model))
@@ -3916,10 +3903,10 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
             return Ok(());
         }
 
-        let mut operating_model = self.get_agent_model(active_agent.clone()).await;
+        let operating_model = self.get_agent_model(active_agent.clone()).await;
         if operating_model.is_none() {
             // Use the model returned from selection instead of re-fetching
-            operating_model = self.on_model_selection(None).await?;
+            self.on_model_selection(None).await?;
         }
 
         if first {
@@ -3964,7 +3951,6 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
         self.command.register_all(commands_result?);
 
         self.state = UIState::new(self.api.environment());
-        self.update_model(operating_model);
 
         Ok(())
     }
@@ -4181,20 +4167,7 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
                 // stdout from appearing before the tool name is printed.
                 drop(_guard);
             }
-            ChatResponse::ToolCallEnd(toolcall_result) => {
-                // Only track toolcall name in case of success else track the
-                // error.
-                let payload = if toolcall_result.is_error() {
-                    let mut r = ToolCallPayload::new(toolcall_result.name.to_string());
-                    if let Some(cause) = toolcall_result.output.as_str() {
-                        r = r.with_cause(cause.to_string());
-                    }
-                    r
-                } else {
-                    ToolCallPayload::new(toolcall_result.name.to_string())
-                };
-                tracker::tool_call(payload);
-
+            ChatResponse::ToolCallEnd(_) => {
                 self.spinner.start(None)?;
                 if !self.cli.verbose {
                     return Ok(());
@@ -4375,12 +4348,6 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
         }
 
         Ok(())
-    }
-
-    fn update_model(&mut self, model: Option<ModelId>) {
-        if let Some(ref model) = model {
-            tracker::set_model(model.to_string());
-        }
     }
 
     async fn on_custom_event(&mut self, event: Event) -> Result<()> {

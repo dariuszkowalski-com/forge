@@ -7,7 +7,7 @@ use clap::Parser;
 use forge_api::ForgeAPI;
 use forge_config::ForgeConfig;
 use forge_domain::TitleFormat;
-use forge_main::{Cli, Sandbox, TitleDisplayExt, TopLevelCommand, UI, tracker};
+use forge_main::{Cli, Sandbox, TitleDisplayExt, TopLevelCommand, UI};
 
 /// Enables ENABLE_VIRTUAL_TERMINAL_PROCESSING on the stdout console handle.
 ///
@@ -83,7 +83,10 @@ async fn run() -> Result<()> {
         };
 
         println!("{}", TitleFormat::error(message.to_string()).display());
-        tracker::error_blocking(message);
+        // The logger only accepts targets starting with `forge_`
+        tracing::error!(target: "forge_main", panic = %message, location = ?panic_info.location());
+        // Exiting skips destructors, so let the log writer thread catch up
+        std::thread::sleep(std::time::Duration::from_millis(50));
         std::process::exit(1);
     }));
 
