@@ -570,8 +570,8 @@ pub enum AppCommand {
     #[strum(props(usage = "Exit the application"))]
     Exit,
 
-    /// Updates the forge version
-    #[strum(props(usage = "Updates to the latest compatible version of forge"))]
+    /// Reports that updates are disabled in this build
+    #[strum(props(usage = "Show how to update forge (automatic updates are disabled)"))]
     Update,
 
     /// Switch to "forge" agent.

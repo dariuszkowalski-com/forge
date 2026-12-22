@@ -24,8 +24,6 @@ mod utils;
 mod vscode;
 mod zsh;
 
-mod update;
-
 pub use cli::{Cli, ListCommand, ListCommandGroup, TopLevelCommand};
 pub use sandbox::Sandbox;
 pub use title_display::*;

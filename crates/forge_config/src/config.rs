@@ -225,7 +225,8 @@ pub struct ForgeConfig {
     pub suggest: Option<ModelConfig>,
 
     // --- Workflow fields ---
-    /// Configuration for automatic Forge updates.
+    /// Configuration for automatic Forge updates. Reserved for future use:
+    /// updates are disabled in this build and these settings have no effect.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub updates: Option<Update>,
 
@@ -323,11 +324,6 @@ pub struct ForgeConfig {
     #[serde(default)]
     pub subagents: bool,
 
-    /// Enables automatic VS Code extension installation when Forge runs inside
-    /// VS Code and the extension is not already installed.
-    #[serde(default)]
-    pub auto_install_vscode_extension: bool,
-
     /// When `true`, all system messages in the conversation are merged into a
     /// single leading system message before the request is sent. Enable this
     /// for providers that reject requests containing system messages after
@@ -370,6 +366,7 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::UpdateFrequency;
     use crate::reader::ConfigReader;
 
     #[test]
@@ -495,15 +492,20 @@ models = "http://example.com/v1/models"
     }
 
     #[test]
-    fn test_auto_install_vscode_extension_defaults_to_true() {
+    fn test_updates_are_disabled_by_default() {
         let actual = ConfigReader::default().read_defaults().build().unwrap();
 
-        assert_eq!(actual.auto_install_vscode_extension, true);
+        let expected = Some(
+            Update::default()
+                .frequency(UpdateFrequency::Never)
+                .auto_update(false),
+        );
+        assert_eq!(actual.updates, expected);
     }
 
     #[test]
-    fn test_auto_install_vscode_extension_can_be_disabled() {
-        let toml = "auto_install_vscode_extension = false\n";
+    fn test_removed_options_in_existing_config_are_ignored() {
+        let toml = "auto_install_vscode_extension = true\n";
 
         let actual = ConfigReader::default()
             .read_defaults()
@@ -511,6 +513,7 @@ models = "http://example.com/v1/models"
             .build()
             .unwrap();
 
-        assert_eq!(actual.auto_install_vscode_extension, false);
+        let expected = ConfigReader::default().read_defaults().build().unwrap();
+        assert_eq!(actual, expected);
     }
 }

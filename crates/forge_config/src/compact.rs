@@ -7,14 +7,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::Percentage;
 
-/// Frequency at which forge checks for updates
+/// Frequency at which forge checks for updates. Reserved for future use:
+/// updates are disabled in this build.
 #[derive(Default, Debug, Clone, Serialize, Deserialize, JsonSchema, PartialEq, fake::Dummy)]
 #[serde(rename_all = "snake_case")]
 pub enum UpdateFrequency {
     Daily,
     Weekly,
-    Never,
     #[default]
+    Never,
     Always,
 }
 
@@ -29,7 +30,8 @@ impl From<UpdateFrequency> for Duration {
     }
 }
 
-/// Configuration for automatic forge updates
+/// Configuration for automatic forge updates. Reserved for future use: updates
+/// are disabled in this build and these settings have no effect.
 #[derive(
     Debug, Clone, Serialize, Deserialize, Default, JsonSchema, Setters, PartialEq, fake::Dummy,
 )]
@@ -259,7 +261,7 @@ mod tests {
         let expected = Some(
             Update::default()
                 .frequency(UpdateFrequency::Never)
-                .auto_update(true),
+                .auto_update(false),
         );
         assert_eq!(actual.updates, expected);
     }

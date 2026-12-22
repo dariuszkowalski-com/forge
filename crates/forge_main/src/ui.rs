@@ -48,7 +48,6 @@ use crate::stream_renderer::{SharedSpinner, StreamingWriter};
 use crate::sync_display::SyncProgressDisplay;
 use crate::title_display::TitleDisplayExt;
 use crate::tools_display::format_tools;
-use crate::update::on_update;
 use crate::utils::humanize_time;
 use crate::zsh::ZshRPrompt;
 
@@ -804,9 +803,8 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
                 }
                 return Ok(());
             }
-            TopLevelCommand::Update(args) => {
-                let update = forge_config::Update::default().auto_update(args.no_confirm);
-                on_update(self.api.clone(), Some(&update)).await;
+            TopLevelCommand::Update(_) => {
+                self.on_update()?;
                 return Ok(());
             }
             TopLevelCommand::Setup => {
@@ -1885,6 +1883,14 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
         Ok(())
     }
 
+    /// Reports that updates are disabled. This build never checks for, downloads
+    /// or installs new versions.
+    fn on_update(&mut self) -> anyhow::Result<()> {
+        self.writeln_title(TitleFormat::info(
+            "Updates are disabled in this build. Build a newer version from source to update.",
+        ))
+    }
+
     /// Install the Forge VS Code extension
     async fn on_vscode_extension_install(&mut self) -> anyhow::Result<()> {
         self.spinner
@@ -2242,7 +2248,7 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
                 self.on_show_tools(agent_id, false).await?;
             }
             AppCommand::Update => {
-                on_update(self.api.clone(), None).await;
+                self.on_update()?;
             }
             AppCommand::Exit => {
                 return Ok(true);
@@ -3917,8 +3923,6 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
             self.api
                 .set_active_agent(active_agent.clone().unwrap_or_default())
                 .await?;
-            // only call on_update if this is the first initialization
-            on_update(self.api.clone(), self.config.updates.as_ref()).await;
             // Apply the MCP trust gate. Servers are NOT connected here —
             // connections remain lazy and happen on first tool use.
             self.api.init_mcp().await?;
@@ -3957,10 +3961,6 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
 
     async fn on_message(&mut self, content: Option<String>) -> Result<()> {
         let conversation_id = self.init_conversation().await?;
-
-        if self.config.auto_install_vscode_extension {
-            self.install_vscode_extension();
-        }
 
         // Track if content was provided to decide whether to use piped input as
         // additional context
@@ -5145,19 +5145,6 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
             self.writeln_title(TitleFormat::info(message))?;
         }
         Ok(())
-    }
-
-    /// Silently install VS Code extension if in VS Code and extension not
-    /// installed.
-    /// NOTE: This is a non-cancellable and a slow task. We should only run this
-    /// if the user has provided a prompt because that is guaranteed to run for
-    /// at least a few seconds.
-    fn install_vscode_extension(&self) {
-        tokio::task::spawn_blocking(|| {
-            if crate::vscode::should_install_extension() {
-                let _ = crate::vscode::install_extension();
-            }
-        });
     }
 }
 

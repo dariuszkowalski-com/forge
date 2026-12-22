@@ -140,7 +140,7 @@ pub enum TopLevelCommand {
     #[command(subcommand)]
     Vscode(VscodeCommand),
 
-    /// Update forge to the latest version.
+    /// Show how to update forge (automatic updates are disabled in this build).
     Update(UpdateArgs),
 
     /// Setup zsh integration by updating .zshrc with plugin and theme (alias
@@ -921,7 +921,7 @@ pub enum VscodeCommand {
 /// Update command arguments.
 #[derive(Parser, Debug, Clone)]
 pub struct UpdateArgs {
-    /// Skip the confirmation prompt when applying updates.
+    /// Reserved for future use; has no effect while updates are disabled.
     #[arg(long, default_value_t = false)]
     pub no_confirm: bool,
 }
