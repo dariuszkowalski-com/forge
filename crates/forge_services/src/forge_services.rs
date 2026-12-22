@@ -6,9 +6,8 @@ use forge_app::{
     McpServerInfra, Services, StrategyFactory, UserInfra, WalkerInfra,
 };
 use forge_domain::{
-    ChatRepository, ConversationRepository, FuzzySearchRepository, ProviderRepository,
-    SkillRepository, SnapshotRepository, TextPatchRepository, ValidationRepository,
-    WorkspaceIndexRepository,
+    ChatRepository, ConversationRepository, ProviderRepository, SkillRepository,
+    SnapshotRepository, ValidationRepository, WorkspaceIndexRepository,
 };
 
 use crate::ForgeProviderAuthService;
@@ -194,8 +193,6 @@ impl<
         + StrategyFactory
         + WorkspaceIndexRepository
         + ValidationRepository
-        + FuzzySearchRepository
-        + TextPatchRepository
         + Clone
         + 'static,
 > Services for ForgeServices<F>

@@ -66,6 +66,11 @@
         "null"
       ]
     },
+    "fuzzy_search_fallback": {
+      "description": "Reserved for a future local fuzzy-matching fallback in the patch tool.\nCurrently has no effect: when the search text is not found exactly, the\npatch fails and the file is left unchanged.",
+      "type": "boolean",
+      "default": false
+    },
     "http": {
       "description": "HTTP client settings including proxy, TLS, and timeout configuration.",
       "anyOf": [
@@ -362,11 +367,6 @@
     },
     "use_forge_committer": {
       "description": "Whether `forge commit` should override `GIT_COMMITTER_NAME` and\n`GIT_COMMITTER_EMAIL` with the Forge identity. Defaults to `true` via\nthe embedded `.forge.toml` defaults.",
-      "type": "boolean",
-      "default": false
-    },
-    "use_text_patch_fallback": {
-      "description": "Switches patch replacement fallback from the legacy fuzzy-search range\nlookup to the newer text-patch gRPC API.\nDefaults to `false` so patching continues to use the legacy fallback\nbehavior unless explicitly enabled in `forge.toml`.",
       "type": "boolean",
       "default": false
     },

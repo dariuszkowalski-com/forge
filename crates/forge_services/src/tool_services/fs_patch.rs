@@ -3,12 +3,8 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 use forge_app::domain::PatchOperation;
-use forge_app::{EnvironmentInfra, FileWriterInfra, FsPatchService, PatchOutput, compute_hash};
-use forge_config::ForgeConfig;
-use forge_domain::{
-    FuzzySearchRepository, SearchMatch, SnapshotRepository, TextPatchBlock, TextPatchRepository,
-    ValidationRepository,
-};
+use forge_app::{FileWriterInfra, FsPatchService, PatchOutput, compute_hash};
+use forge_domain::{SnapshotRepository, ValidationRepository};
 use thiserror::Error;
 use tokio::fs;
 
@@ -62,68 +58,6 @@ impl Range {
         }
     }
 
-    /// Create a range from a fuzzy search match
-    #[allow(dead_code)]
-    fn from_search_match(source: &str, search_match: &SearchMatch) -> Self {
-        let lines: Vec<&str> = source.lines().collect();
-
-        // Handle empty source
-        if lines.is_empty() {
-            return Self::new(0, 0);
-        }
-
-        // SearchMatch uses 0-based inclusive line numbers
-        // Convert to 0-based array indices
-        let start_idx = (search_match.start_line as usize).min(lines.len());
-        // end_line is 0-based inclusive, convert to 0-based exclusive for
-        // slicing Add 1 to make it exclusive: line 0 to line 0 means
-        // [0..1], one line
-        let end_idx = ((search_match.end_line as usize) + 1).min(lines.len());
-
-        // Find the byte position of the start line.
-        // Split on '\n' so each segment retains its '\r' (if any), giving the
-        // correct per-line byte length regardless of mixed line endings.
-        let start_pos = source
-            .split('\n')
-            .take(start_idx)
-            .map(|l| l.len() + 1)
-            .sum::<usize>()
-            .min(source.len());
-
-        // Calculate the length
-        let length = if start_idx == end_idx {
-            // Single line match: just the line content, no trailing newline
-            if start_idx >= lines.len() {
-                0 // Out of bounds match
-            } else {
-                lines.get(start_idx).map_or(0, |l| l.len())
-            }
-        } else {
-            // Multi-line match: include newlines between lines but NOT after
-            // the last line Sum lengths of lines from start_idx to
-            // end_idx (exclusive)
-            let content_len: usize = if start_idx >= lines.len() || end_idx > lines.len() {
-                0 // Out of bounds match
-            } else {
-                lines
-                    .get(start_idx..end_idx)
-                    .map_or(0, |slice| slice.iter().map(|l| l.len()).sum())
-            };
-            let newlines_between = end_idx - start_idx - 1;
-            // Count actual newline bytes (\r\n = 2, \n = 1) to handle mixed
-            // endings
-            let newline_bytes: usize = source
-                .split('\n')
-                .skip(start_idx)
-                .take(newlines_between)
-                .map(|l| if l.ends_with('\r') { 2 } else { 1 })
-                .sum();
-            content_len + newline_bytes
-        };
-
-        Self::new(start_pos, length)
-    }
-
     // Fuzzy matching removed - we only use exact matching
 }
 
@@ -153,8 +87,6 @@ enum Error {
         "Match range [{0}..{1}) is out of bounds for content of length {2}. File may have changed externally, consider reading the file again."
     )]
     RangeOutOfBounds(usize, usize, usize),
-    #[error("Failed to build fuzzy patch: {message}")]
-    PatchBuild { message: String },
 }
 
 /// Compute a range from search text, with operation-aware error handling
@@ -368,85 +300,28 @@ fn apply_replacement(
 
 // Using FSPatchInput from forge_domain
 
-fn build_fuzzy_patch(
-    current_content: &str,
-    search_text: &str,
-    content: &str,
-    patch: TextPatchBlock,
-) -> String {
-    let _ = (
-        Range::normalize_search_line_endings(current_content, search_text),
-        Range::normalize_search_line_endings(current_content, content),
-        patch.patch,
-    );
-    patch.patched_text
-}
-
-async fn apply_fuzzy_search_fallback<F: FuzzySearchRepository>(
-    infra: &F,
-    current_content: String,
-    search_text: String,
-    content: &str,
-    operation: &PatchOperation,
-) -> Result<String, Error> {
-    let range = match infra
-        .fuzzy_search(&search_text, &current_content, false)
-        .await
-    {
-        Ok(matches) if !matches.is_empty() => matches
-            .first()
-            .map(|m| Range::from_search_match(&current_content, m)),
-        _ => return Err(Error::NoMatch(search_text)),
-    };
-
-    apply_replacement(current_content, range, operation, content)
-}
-
-async fn apply_text_patch_fallback<F: TextPatchRepository>(
-    infra: &F,
-    current_content: String,
-    search_text: String,
-    content: &str,
-) -> Result<String, Error> {
-    let normalized_search = Range::normalize_search_line_endings(&current_content, &search_text);
-    let normalized_content = Range::normalize_search_line_endings(&current_content, content);
-    let patch = infra
-        .build_text_patch(&current_content, &normalized_search, &normalized_content)
-        .await
-        .map_err(|error| Error::PatchBuild { message: error.to_string() })?;
-    Ok(build_fuzzy_patch(
-        &current_content,
-        &search_text,
-        content,
-        patch,
-    ))
-}
-
-async fn apply_replace_operation<F: FuzzySearchRepository + TextPatchRepository>(
-    infra: &F,
+/// Applies a single search-and-replace edit to the file content.
+///
+/// Matching is exact apart from line-ending normalization. When the search text
+/// is not found the caller gets [`Error::NoMatch`], so the file is never
+/// modified based on a guess.
+///
+/// # Arguments
+/// * `current_content` - Content the edit is applied to
+/// * `search` - Text to look for
+/// * `content` - Replacement text
+/// * `operation` - The patch operation to perform
+///
+/// # Errors
+/// Returns an error if the search text is missing or matches ambiguously
+fn apply_replace_operation(
     current_content: String,
     search: &str,
     content: &str,
     operation: &PatchOperation,
-    use_text_patch_fallback: bool,
 ) -> Result<String, Error> {
-    match compute_range(&current_content, Some(search), operation) {
-        Ok(range) => apply_replacement(current_content, range, operation, content),
-        Err(Error::NoMatch(search_text))
-            if matches!(
-                operation,
-                PatchOperation::Replace | PatchOperation::ReplaceAll | PatchOperation::Swap
-            ) =>
-        {
-            if use_text_patch_fallback {
-                apply_text_patch_fallback(infra, current_content, search_text, content).await
-            } else {
-                apply_fuzzy_search_fallback(infra, current_content, search_text, content, operation)
-                    .await
-            }
-        }
-        Err(e) => Err(e),
-    }
+    let range = compute_range(&current_content, Some(search), operation)?;
+    apply_replacement(current_content, range, operation, content)
 }
 
 /// Service for patching files with snapshot coordination
@@ -464,14 +339,8 @@ impl<F> ForgeFsPatch<F> {
 }
 
 #[async_trait::async_trait]
-impl<
-    F: EnvironmentInfra<Config = ForgeConfig>
-        + FileWriterInfra
-        + SnapshotRepository
-        + ValidationRepository
-        + FuzzySearchRepository
-        + TextPatchRepository,
-> FsPatchService for ForgeFsPatch<F>
+impl<F: FileWriterInfra + SnapshotRepository + ValidationRepository> FsPatchService
+    for ForgeFsPatch<F>
 {
     async fn patch(
         &self,
@@ -498,17 +367,8 @@ impl<
 
         // Save the old content before modification for diff generation
         let old_content = current_content.clone();
-        let use_text_patch_fallback = self.infra.get_config()?.use_text_patch_fallback;
 
-        current_content = apply_replace_operation(
-            &*self.infra,
-            current_content,
-            &search,
-            &content,
-            &operation,
-            use_text_patch_fallback,
-        )
-        .await?;
+        current_content = apply_replace_operation(current_content, &search, &content, &operation)?;
 
         // SNAPSHOT COORDINATION: Always capture snapshot before modifying
         self.infra.insert_snapshot(path).await?;
@@ -550,7 +410,6 @@ impl<
             .map_err(Error::FileOperation)?;
         // Save the old content before modification for diff generation
         let old_content = current_content.clone();
-        let use_text_patch_fallback = self.infra.get_config()?.use_text_patch_fallback;
 
         // Apply each edit sequentially
         for edit in &edits {
@@ -562,14 +421,11 @@ impl<
             };
 
             current_content = apply_replace_operation(
-                &*self.infra,
                 current_content,
                 &edit.old_string,
                 &edit.new_string,
                 &operation,
-                use_text_patch_fallback,
-            )
-            .await?;
+            )?;
         }
 
         // SNAPSHOT COORDINATION: Always capture snapshot before modifying
@@ -602,177 +458,41 @@ impl<
 #[cfg(test)]
 mod tests {
     use forge_app::domain::PatchOperation;
-    use forge_domain::SearchMatch;
     use pretty_assertions::assert_eq;
 
     #[test]
-    fn test_apply_replace_operation_uses_fuzzy_search_when_text_patch_fallback_disabled() {
-        let fixture = tokio::runtime::Runtime::new().unwrap();
+    fn test_apply_replace_operation_exact_match() {
+        let fixture = "alpha\nbeta\ngamma".to_string();
 
-        let actual = fixture.block_on(super::apply_replace_operation(
-            &FallbackRepository,
-            "alpha\nbeta\ngamma".to_string(),
-            "betaa",
-            "delta",
-            &PatchOperation::Replace,
-            false,
-        ));
+        let actual =
+            super::apply_replace_operation(fixture, "beta", "delta", &PatchOperation::Replace)
+                .unwrap();
 
         let expected = "alpha\ndelta\ngamma";
-        assert_eq!(actual.unwrap(), expected);
+        assert_eq!(actual, expected);
     }
 
     #[test]
-    fn test_apply_replace_operation_uses_text_patch_when_enabled() {
-        let fixture = tokio::runtime::Runtime::new().unwrap();
+    fn test_apply_replace_operation_without_match_is_an_error() {
+        let fixture = [
+            PatchOperation::Replace,
+            PatchOperation::ReplaceAll,
+            PatchOperation::Swap,
+        ];
 
-        let actual = fixture.block_on(super::apply_replace_operation(
-            &FallbackRepository,
-            "alpha\nbeta\ngamma".to_string(),
-            "betaa",
-            "delta",
-            &PatchOperation::Replace,
-            true,
-        ));
+        for operation in fixture {
+            let actual = super::apply_replace_operation(
+                "alpha\nbeta\ngamma".to_string(),
+                "betaa",
+                "delta",
+                &operation,
+            );
 
-        let expected = "patched via text patch";
-        assert_eq!(actual.unwrap(), expected);
-    }
-
-    #[derive(Default)]
-    struct FallbackRepository;
-
-    #[async_trait::async_trait]
-    impl forge_domain::FuzzySearchRepository for FallbackRepository {
-        async fn fuzzy_search(
-            &self,
-            _needle: &str,
-            _haystack: &str,
-            _search_all: bool,
-        ) -> anyhow::Result<Vec<forge_domain::SearchMatch>> {
-            let actual = vec![forge_domain::SearchMatch { start_line: 1, end_line: 1 }];
-            Ok(actual)
+            assert!(
+                matches!(actual, Err(super::Error::NoMatch(ref text)) if text == "betaa"),
+                "{operation:?} should report a missing match"
+            );
         }
-    }
-
-    #[async_trait::async_trait]
-    impl forge_domain::TextPatchRepository for FallbackRepository {
-        async fn build_text_patch(
-            &self,
-            _haystack: &str,
-            _old_string: &str,
-            _new_string: &str,
-        ) -> anyhow::Result<forge_domain::TextPatchBlock> {
-            let actual = forge_domain::TextPatchBlock {
-                patch: "@@ -1 +1 @@".to_string(),
-                patched_text: "patched via text patch".to_string(),
-            };
-            Ok(actual)
-        }
-    }
-
-    #[test]
-    fn test_range_from_search_match_single_line() {
-        let source = "line1\nline2\nline3";
-        // 0-based: line 1 (the second line, "line2")
-        let search_match = SearchMatch { start_line: 1, end_line: 1 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        let actual = &source[range.start..range.end()];
-        let expected = "line2";
-
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_range_from_search_match_multi_line() {
-        let source = "line1\nline2\nline3\nline4";
-        // 0-based: lines 1-2 (second and third lines, "line2\nline3")
-        let search_match = SearchMatch { start_line: 1, end_line: 2 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        let actual = &source[range.start..range.end()];
-        let expected = "line2\nline3";
-
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_range_from_search_match_first_line() {
-        let source = "line1\nline2\nline3";
-        // 0-based: line 0 (first line, "line1")
-        let search_match = SearchMatch { start_line: 0, end_line: 0 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        let actual = &source[range.start..range.end()];
-        let expected = "line1";
-
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_range_from_search_match_last_line() {
-        let source = "line1\nline2\nline3";
-        // 0-based: line 2 (third line, "line3")
-        let search_match = SearchMatch { start_line: 2, end_line: 2 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        let actual = &source[range.start..range.end()];
-        let expected = "line3";
-
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_range_from_search_match_last_line_without_newline() {
-        let source = "line1\nline2\nline3"; // No trailing newline
-        // 0-based: line 2 (third line, "line3")
-        let search_match = SearchMatch { start_line: 2, end_line: 2 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        let actual = &source[range.start..range.end()];
-        let expected = "line3";
-
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_range_from_search_match_all_lines() {
-        let source = "line1\nline2\nline3";
-        // 0-based: lines 0-2 (all three lines)
-        let search_match = SearchMatch { start_line: 0, end_line: 2 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        let actual = &source[range.start..range.end()];
-        let expected = "line1\nline2\nline3";
-
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_range_from_search_match_empty_source() {
-        let source = "";
-        // 0-based: line 0 (but source is empty)
-        let search_match = SearchMatch { start_line: 0, end_line: 0 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        let actual = &source[range.start..range.end()];
-        let expected = "";
-
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_range_from_search_match_single_line_source() {
-        let source = "single line";
-        // 0-based: line 0 (the only line)
-        let search_match = SearchMatch { start_line: 0, end_line: 0 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        let actual = &source[range.start..range.end()];
-        let expected = "single line";
-
-        assert_eq!(actual, expected);
     }
 
     #[test]
@@ -1209,58 +929,6 @@ mod tests {
     }
 
     #[test]
-    fn test_range_from_search_match_crlf_single_line() {
-        let source = "line1\r\nline2\r\nline3";
-        // 0-based: line 1 (the second line, "line2")
-        let search_match = SearchMatch { start_line: 1, end_line: 1 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        let actual = &source[range.start..range.end()];
-        let expected = "line2";
-
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_range_from_search_match_crlf_multi_line() {
-        let source = "line1\r\nline2\r\nline3\r\nline4";
-        // 0-based: lines 1-2 (second and third lines, "line2\r\nline3")
-        let search_match = SearchMatch { start_line: 1, end_line: 2 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        let actual = &source[range.start..range.end()];
-        let expected = "line2\r\nline3";
-
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_range_from_search_match_crlf_first_line() {
-        let source = "line1\r\nline2\r\nline3";
-        // 0-based: line 0 (first line, "line1")
-        let search_match = SearchMatch { start_line: 0, end_line: 0 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        let actual = &source[range.start..range.end()];
-        let expected = "line1";
-
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_range_from_search_match_crlf_all_lines() {
-        let source = "line1\r\nline2\r\nline3";
-        // 0-based: lines 0-2 (all three lines)
-        let search_match = SearchMatch { start_line: 0, end_line: 2 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        let actual = &source[range.start..range.end()];
-        let expected = "line1\r\nline2\r\nline3";
-
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
     fn test_detect_line_ending_crlf() {
         let source = "line1\r\nline2\r\nline3";
         let line_ending = super::Range::detect_line_ending(source);
@@ -1314,75 +982,6 @@ mod tests {
     }
 
     // --- Out-of-bounds safety tests ---
-
-    #[test]
-    fn test_range_from_search_match_out_of_bounds_start_line() {
-        let source = "line1\nline2\nline3";
-        // start_line way past end of file
-        let search_match = SearchMatch { start_line: 100, end_line: 200 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        // Should not panic; range should be clamped so it doesn't exceed source
-        assert!(range.end() <= source.len());
-    }
-
-    #[test]
-    fn test_range_from_search_match_end_line_past_eof() {
-        let source = "line1\nline2\nline3";
-        // start_line valid, end_line past end
-        let search_match = SearchMatch { start_line: 1, end_line: 100 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        assert!(range.end() <= source.len());
-        // Should include from line2 to end of source
-        let actual = &source[range.start..range.end()];
-        assert!(actual.contains("line2"));
-        assert!(actual.contains("line3"));
-    }
-
-    #[test]
-    fn test_range_from_search_match_trailing_newline() {
-        let source = "line1\nline2\nline3\n"; // trailing newline
-        let search_match = SearchMatch { start_line: 2, end_line: 2 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        assert!(range.end() <= source.len());
-        let actual = &source[range.start..range.end()];
-        assert_eq!(actual, "line3");
-    }
-
-    #[test]
-    fn test_range_from_search_match_unicode_content() {
-        let source = "héllo\nwørld\n🌍";
-        let search_match = SearchMatch { start_line: 1, end_line: 1 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        assert!(range.end() <= source.len());
-        let actual = &source[range.start..range.end()];
-        assert_eq!(actual, "wørld");
-    }
-
-    #[test]
-    fn test_range_from_search_match_unicode_multiline() {
-        let source = "héllo\nwørld\n🌍";
-        let search_match = SearchMatch { start_line: 0, end_line: 2 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        assert!(range.end() <= source.len());
-        let actual = &source[range.start..range.end()];
-        assert_eq!(actual, source);
-    }
-
-    #[test]
-    fn test_range_from_search_match_mixed_line_endings() {
-        let source = "line1\r\nline2\nline3";
-        let search_match = SearchMatch { start_line: 1, end_line: 1 };
-
-        let range = super::Range::from_search_match(source, &search_match);
-        assert!(range.end() <= source.len());
-        let actual = &source[range.start..range.end()];
-        assert_eq!(actual, "line2");
-    }
 
     #[test]
     fn test_apply_replacement_with_out_of_bounds_range_returns_error() {

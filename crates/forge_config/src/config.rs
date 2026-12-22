@@ -303,12 +303,11 @@ pub struct ForgeConfig {
     #[serde(default)]
     pub verify_todos: bool,
 
-    /// Switches patch replacement fallback from the legacy fuzzy-search range
-    /// lookup to the newer text-patch gRPC API.
-    /// Defaults to `false` so patching continues to use the legacy fallback
-    /// behavior unless explicitly enabled in `forge.toml`.
+    /// Reserved for a future local fuzzy-matching fallback in the patch tool.
+    /// Currently has no effect: when the search text is not found exactly, the
+    /// patch fails and the file is left unchanged.
     #[serde(default)]
-    pub use_text_patch_fallback: bool,
+    pub fuzzy_search_fallback: bool,
 
     /// Whether the deep research agent is available.
     ///
