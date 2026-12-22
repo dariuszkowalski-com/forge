@@ -175,20 +175,15 @@ fn collect_errors(root: Node<'_>, content: &str) -> Vec<SyntaxError> {
 /// Converts an error node to a domain error with a 1-based character position.
 fn syntax_error(node: Node<'_>, content: &str) -> SyntaxError {
     let position = node.start_position();
-    let bytes = content.as_bytes();
     let line_start = node.start_byte().saturating_sub(position.column);
-    let prefix = bytes
+    let prefix = content
         .get(line_start..node.start_byte())
-        .map(String::from_utf8_lossy)
         .unwrap_or_default();
 
     let message = if node.is_missing() {
         format!("Missing `{}`", node.kind())
     } else {
-        let text = bytes
-            .get(node.byte_range())
-            .map(String::from_utf8_lossy)
-            .unwrap_or_default();
+        let text = content.get(node.byte_range()).unwrap_or_default();
         let line = text.trim().lines().next().unwrap_or_default();
         let snippet: String = line.chars().take(MAX_SNIPPET_CHARS).collect();
         if snippet.is_empty() {
