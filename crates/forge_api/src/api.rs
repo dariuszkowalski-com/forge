@@ -1,8 +1,9 @@
 use std::path::PathBuf;
 
 use anyhow::Result;
+use forge_app::AllProviderModels;
 use forge_app::dto::ToolsOverview;
-use forge_domain::{AgentId, Effort, ModelId, ProviderModels};
+use forge_domain::{AgentId, Effort, ModelId};
 use forge_stream::MpscStream;
 use futures::stream::BoxStream;
 use url::Url;
@@ -22,12 +23,15 @@ pub trait API: Sync + Send {
     /// Provides a list of models available in the current environment
     async fn get_models(&self) -> Result<Vec<Model>>;
 
-    /// Provides models from all configured providers. Providers that
-    /// successfully return models are included in the result. If every
-    /// configured provider fails (e.g. due to an invalid API key), the
-    /// first error is returned so the caller sees the real underlying cause
-    /// rather than an empty list.
-    async fn get_all_provider_models(&self) -> Result<Vec<ProviderModels>>;
+    /// Provides models from all configured providers, together with the
+    /// providers that failed. If every configured provider fails (e.g. due to
+    /// an invalid API key), the first error is returned so the caller sees the
+    /// real underlying cause rather than an empty list.
+    async fn get_all_provider_models(&self) -> Result<AllProviderModels>;
+
+    /// Provides models of a single configured provider without contacting any
+    /// other provider's model endpoint
+    async fn get_provider_models(&self, provider_id: &ProviderId) -> Result<Vec<Model>>;
 
     /// Provides a list of agents available in the current environment
     async fn get_agents(&self) -> Result<Vec<Agent>>;

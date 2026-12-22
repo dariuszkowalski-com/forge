@@ -36,6 +36,7 @@ pub struct Model {
     pub description: Option<String>,
     pub context_length: Option<u64>,
     pub architecture: Option<Architecture>,
+    #[serde(default, deserialize_with = "deserialize_optional_pricing")]
     pub pricing: Option<Pricing>,
     pub top_provider: Option<TopProvider>,
     pub per_request_limits: Option<serde_json::Value>,
@@ -64,6 +65,23 @@ pub struct Pricing {
     pub image: Option<f32>,
     #[serde(default, deserialize_with = "deserialize_optional_price")]
     pub request: Option<f32>,
+}
+
+/// Reads `pricing` only when it is an object. Some OpenAI-compatible providers
+/// (e.g. Requesty, xAI) send a list of price tiers instead, which has no
+/// equivalent here and must not make the whole model list unreadable.
+fn deserialize_optional_pricing<'de, D>(deserializer: D) -> Result<Option<Pricing>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::de::Error;
+
+    match Option::<serde_json::Value>::deserialize(deserializer)? {
+        Some(value @ serde_json::Value::Object(_)) => serde_json::from_value(value)
+            .map(Some)
+            .map_err(Error::custom),
+        _ => Ok(None),
+    }
 }
 
 fn deserialize_optional_price<'de, D>(deserializer: D) -> Result<Option<f32>, D::Error>
@@ -292,6 +310,43 @@ mod tests {
         assert!(actual.is_err());
         let error_message = format!("{}", actual.unwrap_err());
         assert!(error_message.contains("invalid string format for pricing value"));
+    }
+
+    #[test]
+    fn test_deserialize_models_with_pricing_tiers_list() {
+        let fixture = serde_json::json!({"data": [
+            {"id": "tiers", "pricing": [{"prompt_tokens_threshold": 0, "input_price": 0.000004}]},
+            {"id": "images", "pricing": [{"quality": "low", "price_per_image": 400000000}]},
+            {"id": "empty", "pricing": []},
+            {"id": "null", "pricing": null},
+            {"id": "missing"},
+            {"id": "object", "pricing": {"prompt": "0.5", "completion": 1.5}}
+        ]});
+
+        let actual = serde_json::from_value::<ListModelResponse>(fixture)
+            .unwrap()
+            .data
+            .into_iter()
+            .map(|model| (model.id.to_string(), model.pricing))
+            .collect::<Vec<_>>();
+
+        let expected = vec![
+            ("tiers".to_string(), None),
+            ("images".to_string(), None),
+            ("empty".to_string(), None),
+            ("null".to_string(), None),
+            ("missing".to_string(), None),
+            (
+                "object".to_string(),
+                Some(Pricing {
+                    prompt: Some(0.5),
+                    completion: Some(1.5),
+                    image: None,
+                    request: None,
+                }),
+            ),
+        ];
+        assert_eq!(actual, expected);
     }
 
     #[tokio::test]

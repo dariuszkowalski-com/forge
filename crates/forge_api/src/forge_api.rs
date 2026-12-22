@@ -5,9 +5,10 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use forge_app::dto::ToolsOverview;
 use forge_app::{
-    AgentProviderResolver, AgentRegistry, AppConfigService, CommandInfra, CommandLoaderService,
-    ConversationService, DataGenerationApp, EnvironmentInfra, FileDiscoveryService, ForgeApp,
-    GitApp, McpConfigManager, McpService, ProviderAuthService, ProviderService, Services, Walker,
+    AgentProviderResolver, AgentRegistry, AllProviderModels, AppConfigService, CommandInfra,
+    CommandLoaderService, ConversationService, DataGenerationApp, EnvironmentInfra,
+    FileDiscoveryService, ForgeApp, GitApp, McpConfigManager, McpService, ProviderAuthService,
+    ProviderService, Services, Walker,
 };
 use forge_config::ForgeConfig;
 use forge_domain::{Agent, ConsoleWriter, *};
@@ -79,8 +80,12 @@ impl<
         self.app().get_models().await
     }
 
-    async fn get_all_provider_models(&self) -> Result<Vec<ProviderModels>> {
+    async fn get_all_provider_models(&self) -> Result<AllProviderModels> {
         self.app().get_all_provider_models().await
+    }
+
+    async fn get_provider_models(&self, provider_id: &ProviderId) -> Result<Vec<Model>> {
+        self.app().get_provider_models(provider_id.clone()).await
     }
 
     async fn get_agents(&self) -> Result<Vec<Agent>> {

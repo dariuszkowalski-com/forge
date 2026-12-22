@@ -5,6 +5,7 @@ use chrono::Local;
 use forge_config::ForgeConfig;
 use forge_domain::*;
 use forge_stream::MpscStream;
+use url::Url;
 
 use crate::apply_tunable_parameters::ApplyTunableParameters;
 use crate::changed_files::ChangedFiles;
@@ -15,6 +16,7 @@ use crate::hooks::{
 };
 use crate::init_conversation_metrics::InitConversationMetrics;
 use crate::orch::Orchestrator;
+use crate::provider_models::AllProviderModels;
 use crate::services::{AgentRegistry, CustomInstructionsService, ProviderAuthService};
 use crate::set_conversation_id::SetConversationId;
 use crate::system_prompt::SystemPrompt;
@@ -289,6 +291,44 @@ impl<S: Services + EnvironmentInfra<Config = forge_config::ForgeConfig>> ForgeAp
     pub async fn get_models(&self) -> Result<Vec<Model>> {
         let agent_provider_resolver = AgentProviderResolver::new(self.services.clone());
         let provider = agent_provider_resolver.get_provider(None).await?;
+        self.fetch_models(provider).await
+    }
+
+    /// Gets available models of a single configured provider. No other
+    /// provider's model endpoint is contacted, so their failures cannot affect
+    /// the result.
+    ///
+    /// # Errors
+    /// Returns an error if the provider is not configured or its models cannot
+    /// be loaded.
+    pub async fn get_provider_models(&self, provider_id: ProviderId) -> Result<Vec<Model>> {
+        let provider = self.services.get_provider(provider_id).await?;
+        self.fetch_models(provider).await
+    }
+
+    /// Gets available models from all configured providers concurrently.
+    ///
+    /// Providers that fail are reported in [`AllProviderModels::failures`].
+    ///
+    /// # Errors
+    /// Returns the first failure if every configured provider fails.
+    pub async fn get_all_provider_models(&self) -> Result<AllProviderModels> {
+        let futures = self
+            .services
+            .get_all_providers()
+            .await?
+            .into_iter()
+            .filter_map(|any_provider| any_provider.into_configured())
+            .map(|provider| async move {
+                let provider_id = provider.id.clone();
+                (provider_id, self.fetch_models(provider).await)
+            });
+
+        AllProviderModels::from_results(futures::future::join_all(futures).await)
+    }
+
+    /// Refreshes the provider's credential and loads its models.
+    async fn fetch_models(&self, provider: Provider<Url>) -> Result<Vec<Model>> {
         let provider = self
             .services
             .provider_auth_service()
@@ -296,44 +336,5 @@ impl<S: Services + EnvironmentInfra<Config = forge_config::ForgeConfig>> ForgeAp
             .await?;
 
         self.services.models(provider).await
-    }
-
-    /// Gets available models from all configured providers concurrently.
-    ///
-    /// Returns a list of `ProviderModels` for each configured provider that
-    /// successfully returned models. If every configured provider fails (e.g.
-    /// due to an invalid API key), the first error encountered is returned so
-    /// the caller receives the real underlying cause rather than an empty list.
-    pub async fn get_all_provider_models(&self) -> Result<Vec<ProviderModels>> {
-        let all_providers = self.services.get_all_providers().await?;
-
-        // Build one future per configured provider, preserving the error on
-        // failure.
-        let futures: Vec<_> = all_providers
-            .into_iter()
-            .filter_map(|any_provider| any_provider.into_configured())
-            .map(|provider| {
-                let provider_id = provider.id.clone();
-                let services = self.services.clone();
-                async move {
-                    let result: Result<ProviderModels> = async {
-                        let refreshed = services
-                            .provider_auth_service()
-                            .refresh_provider_credential(provider)
-                            .await?;
-                        let models = services.models(refreshed).await?;
-                        Ok(ProviderModels { provider_id, models })
-                    }
-                    .await;
-                    result
-                }
-            })
-            .collect();
-
-        // Execute all provider fetches concurrently.
-        futures::future::join_all(futures)
-            .await
-            .into_iter()
-            .collect::<anyhow::Result<Vec<_>>>()
     }
 }

@@ -13,11 +13,12 @@ use forge_api::{
     Event, InterruptionReason, ModelId, Provider, ProviderId, TextMessage, UserPrompt,
 };
 use forge_app::utils::{format_display_path, truncate_key};
-use forge_app::{CommitResult, ToolResolver};
+use forge_app::{AllProviderModels, CommitResult, ToolResolver, summarize_provider_failure};
 use forge_config::ForgeConfig;
 use forge_display::MarkdownFormat;
 use forge_domain::{
-    AuthMethod, ChatResponseContent, ConsoleWriter, ContextMessage, Role, TitleFormat, UserCommand,
+    AuthMethod, ChatResponseContent, ConsoleWriter, ContextMessage, ProviderModels, Role,
+    TitleFormat, UserCommand,
 };
 use forge_fs::ForgeFS;
 use forge_select::{ForgeWidget, SelectRow};
@@ -125,6 +126,20 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
 
     fn writeln_to_stderr(&mut self, title: String) -> anyhow::Result<()> {
         self.spinner.ewrite_ln(title)
+    }
+
+    /// Warns about providers whose models could not be loaded. Written to
+    /// stderr because the shell plugin reads the model list from stdout.
+    fn warn_provider_failures(
+        &mut self,
+        failures: &[(ProviderId, anyhow::Error)],
+    ) -> anyhow::Result<()> {
+        for (provider_id, error) in failures {
+            let title = TitleFormat::warning(format!("Skipped {provider_id}"))
+                .sub_title(summarize_provider_failure(error));
+            self.writeln_to_stderr(title.display().to_string())?;
+        }
+        Ok(())
     }
 
     /// Helper to get provider for an optional agent, defaulting to the current
@@ -1359,13 +1374,10 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
     async fn on_show_models(&mut self, porcelain: bool) -> anyhow::Result<()> {
         self.spinner.start(Some("Fetching Models"))?;
 
-        let mut all_provider_models = match self.api.get_all_provider_models().await {
-            Ok(provider_models) => provider_models,
-            Err(err) => {
-                self.spinner.stop(None)?;
-                return Err(err);
-            }
-        };
+        let result = self.api.get_all_provider_models().await;
+        self.spinner.stop(None)?;
+        let AllProviderModels { models: mut all_provider_models, failures } = result?;
+        self.warn_provider_failures(&failures)?;
 
         if all_provider_models.is_empty() {
             return Ok(());
@@ -2841,19 +2853,26 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
             }
         }
 
-        // Fetch models from ALL configured providers (matches shell plugin's
-        // `forge list models --porcelain`), then optionally filter by provider.
-        self.spinner.start(Some("Loading"))?;
-        let mut all_provider_models = self.api.get_all_provider_models().await?;
-        self.spinner.stop(None)?;
-
         // When a provider filter is specified (e.g. during onboarding after a
-        // provider was just selected), restrict the list to that provider's
-        // models so the user cannot accidentally pick a model from a different
-        // provider.
-        if let Some(ref filter_id) = provider_filter {
-            all_provider_models.retain(|pm| &pm.provider_id == filter_id);
-        }
+        // provider was just selected), only that provider is queried, so the
+        // user cannot accidentally pick a model from a different provider and
+        // problems with other providers do not get in the way. Otherwise fetch
+        // models from ALL configured providers.
+        self.spinner.start(Some("Loading"))?;
+        let result = match provider_filter {
+            Some(provider_id) => self
+                .api
+                .get_provider_models(&provider_id)
+                .await
+                .map(|models| AllProviderModels {
+                    models: vec![ProviderModels { provider_id, models }],
+                    failures: Vec::new(),
+                }),
+            None => self.api.get_all_provider_models().await,
+        };
+        self.spinner.stop(None)?;
+        let AllProviderModels { models: mut all_provider_models, failures } = result?;
+        self.warn_provider_failures(&failures)?;
 
         if all_provider_models.is_empty() {
             return Ok(None);
@@ -3670,12 +3689,8 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
         let (needs_model_selection, compatible_model) = match current_model {
             None => (true, None),
             Some(current_model) => {
-                let provider_models = self.api.get_all_provider_models().await?;
-                let model_available = provider_models
-                    .iter()
-                    .find(|pm| pm.provider_id == provider.id)
-                    .map(|pm| pm.models.iter().any(|m| m.id == current_model))
-                    .unwrap_or(false);
+                let models = self.api.get_provider_models(&provider.id).await?;
+                let model_available = models.iter().any(|m| m.id == current_model);
                 if model_available {
                     (false, Some(current_model))
                 } else {
@@ -4543,17 +4558,7 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
     ) -> Result<ModelId> {
         let models = match provider {
             None => self.api.get_models().await?,
-            Some(provider_id) => {
-                self.api
-                    .get_all_provider_models()
-                    .await?
-                    .into_iter()
-                    .find(|pm| &pm.provider_id == provider_id)
-                    .with_context(|| {
-                        format!("Provider '{provider_id}' not found or returned no models")
-                    })?
-                    .models
-            }
+            Some(provider_id) => self.api.get_provider_models(provider_id).await?,
         };
         let model_id = ModelId::new(model_str);
         models

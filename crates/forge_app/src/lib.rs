@@ -20,6 +20,7 @@ mod operation;
 mod orch;
 #[cfg(test)]
 mod orch_spec;
+mod provider_models;
 pub mod retry;
 mod services;
 mod set_conversation_id;
@@ -44,6 +45,7 @@ pub use data_gen::*;
 pub use error::*;
 pub use git_app::*;
 pub use infra::*;
+pub use provider_models::*;
 pub use services::*;
 pub use template_engine::*;
 pub use terminal_context::*;
