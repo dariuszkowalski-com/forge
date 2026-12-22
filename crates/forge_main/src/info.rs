@@ -3,7 +3,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use colored::Colorize;
-use forge_api::{Conversation, Environment, ForgeConfig, Metrics, Role, Usage, UserUsage};
+use forge_api::{Conversation, Environment, ForgeConfig, Metrics, Role, Usage};
 use forge_tracker::VERSION;
 use num_format::{Locale, ToFormattedString};
 
@@ -75,7 +75,7 @@ impl Section {
 /// # Output Format
 ///
 /// ```text
-/// 
+///
 /// CONFIGURATION
 ///   model gpt-4
 /// provider openai
@@ -633,71 +633,6 @@ impl From<&ForgeCommandManager> for Info {
         info
     }
 }
-impl From<&UserUsage> for Info {
-    fn from(user_usage: &UserUsage) -> Self {
-        let usage = &user_usage.usage;
-        let plan = &user_usage.plan;
-
-        let mut info = Info::new().add_title("REQUEST QUOTA");
-
-        if plan.is_upgradeable() {
-            info = info.add_key_value(
-                "Subscription",
-                format!(
-                    "{} [Upgrade https://app.forgecode.dev/app/billing]",
-                    plan.r#type.to_uppercase()
-                ),
-            );
-        } else {
-            info = info.add_key_value("Subscription", plan.r#type.to_uppercase());
-        }
-
-        info = info.add_key_value(
-            "Usage",
-            format!(
-                "{} / {} [{} Remaining]",
-                usage.current, usage.limit, usage.remaining
-            ),
-        );
-
-        // Create progress bar for usage visualization
-        let progress_bar = create_progress_bar(usage.current, usage.limit, 20);
-
-        // Add reset information if available
-        if let Some(reset_in) = usage.reset_in {
-            info = info.add_key_value("Resets in", format_reset_time(reset_in));
-        }
-
-        info.add_key_value("Progress", progress_bar)
-    }
-}
-
-pub fn create_progress_bar(current: u32, limit: u32, width: usize) -> String {
-    if limit == 0 {
-        return "N/A".to_string();
-    }
-
-    let percentage = (current as f64 / limit as f64 * 100.0).min(100.0);
-    let filled_chars = ((current as f64 / limit as f64) * width as f64).round() as usize;
-    let filled_chars = filled_chars.min(width);
-    let empty_chars = width - filled_chars;
-
-    // Option 1: Unicode block characters (most visually appealing)
-    format!(
-        "▐{}{} {:.1}%",
-        "█".repeat(filled_chars),
-        "░".repeat(empty_chars),
-        percentage
-    )
-}
-
-pub fn format_reset_time(seconds: u64) -> String {
-    if seconds == 0 {
-        return "now".to_string();
-    }
-    humantime::format_duration(Duration::from_secs(seconds)).to_string()
-}
-
 /// Extracts the first line of raw content from a context message.
 fn format_user_message(msg: &forge_api::ContextMessage) -> Option<String> {
     let content = msg
@@ -823,34 +758,6 @@ mod tests {
     }
 
     #[test]
-    fn test_create_progress_bar() {
-        // Test normal case - 70% of 20 = 14 filled, 6 empty
-        let actual = super::create_progress_bar(70, 100, 20);
-        let expected = "▐██████████████░░░░░░ 70.0%";
-        assert_eq!(actual, expected);
-
-        // Test 100% case
-        let actual = super::create_progress_bar(100, 100, 20);
-        let expected = "▐████████████████████ 100.0%";
-        assert_eq!(actual, expected);
-
-        // Test 0% case
-        let actual = super::create_progress_bar(0, 100, 20);
-        let expected = "▐░░░░░░░░░░░░░░░░░░░░ 0.0%";
-        assert_eq!(actual, expected);
-
-        // Test zero limit case
-        let actual = super::create_progress_bar(50, 0, 20);
-        let expected = "N/A";
-        assert_eq!(actual, expected);
-
-        // Test over 100% case (should cap at 100%)
-        let actual = super::create_progress_bar(150, 100, 20);
-        let expected = "▐████████████████████ 100.0%";
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
     fn test_format_path_for_display_no_home() {
         let fixture = create_env("linux", None);
         let path = PathBuf::from("/home/user/project");
@@ -860,54 +767,6 @@ mod tests {
         assert_eq!(actual, expected);
     }
 
-    #[test]
-    fn test_format_reset_time_hours_and_minutes() {
-        let actual = super::format_reset_time(3661); // 1 hour, 1 minute, 1 second
-        let expected = "1h 1m 1s";
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_format_reset_time_hours_only() {
-        let actual = super::format_reset_time(3600); // exactly 1 hour
-        let expected = "1h";
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_format_reset_time_minutes_and_seconds() {
-        let actual = super::format_reset_time(125); // 2 minutes, 5 seconds
-        let expected = "2m 5s";
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_format_reset_time_minutes_only() {
-        let actual = super::format_reset_time(120); // exactly 2 minutes
-        let expected = "2m";
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_format_reset_time_seconds_only() {
-        let actual = super::format_reset_time(45); // 45 seconds
-        let expected = "45s";
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_format_reset_time_zero() {
-        let actual = super::format_reset_time(0);
-        let expected = "now";
-        assert_eq!(actual, expected);
-    }
-
-    #[test]
-    fn test_format_reset_time_large_value() {
-        let actual = super::format_reset_time(7265); // 2 hours, 1 minute, 5 seconds
-        let expected = "2h 1m 5s";
-        assert_eq!(actual, expected);
-    }
     #[test]
     fn test_metrics_info_display() {
         use forge_api::Metrics;

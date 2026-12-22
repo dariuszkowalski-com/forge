@@ -2,7 +2,6 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use forge_app::dto::ToolsOverview;
-use forge_app::{User, UserUsage};
 use forge_domain::{AgentId, Effort, ModelId, ProviderModels};
 use forge_stream::MpscStream;
 use futures::stream::BoxStream;
@@ -145,12 +144,6 @@ pub trait API: Sync + Send {
     /// each mutation. Provider and model changes also invalidate the agent
     /// cache so the next request picks up the updated configuration.
     async fn update_config(&self, ops: Vec<forge_domain::ConfigOperation>) -> anyhow::Result<()>;
-
-    /// Retrieves information about the currently authenticated user
-    async fn user_info(&self) -> anyhow::Result<Option<User>>;
-
-    /// Retrieves usage statistics for the currently authenticated user
-    async fn user_usage(&self) -> anyhow::Result<Option<UserUsage>>;
 
     /// Gets the currently operating agent
     async fn get_active_agent(&self) -> Option<AgentId>;

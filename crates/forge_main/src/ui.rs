@@ -221,7 +221,6 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
 
         self.spinner.reset();
         self.display_banner()?;
-        self.trace_user();
         self.hydrate_caches();
         Ok(())
     }
@@ -364,7 +363,6 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
         self.display_banner()?;
         self.init_state(true).await?;
 
-        self.trace_user();
         self.hydrate_caches();
         self.init_conversation().await?;
 
@@ -4406,30 +4404,16 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
             None
         };
 
-        let mut info = if let Some(usage) = conversation_usage {
-            Info::from(&usage)
-        } else {
-            Info::new()
+        let info = match conversation_usage {
+            Some(usage) => Info::from(&usage),
+            None => Info::new()
+                .add_title("TOKEN USAGE")
+                .add_value("No usage recorded for the current conversation"),
         };
-
-        if let Ok(Some(user_usage)) = self.api.user_usage().await {
-            info = info.extend(Info::from(&user_usage));
-        }
 
         self.writeln(info)?;
         self.spinner.stop(None)?;
         Ok(())
-    }
-
-    fn trace_user(&self) {
-        let api = self.api.clone();
-        // NOTE: Spawning required so that we don't block the user while
-        // querying user info
-        tokio::spawn(async move {
-            if let Ok(Some(user_info)) = api.user_info().await {
-                tracker::login(user_info.auth_provider_id.into_string());
-            }
-        });
     }
 
     /// Handle config command

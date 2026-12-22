@@ -1,7 +1,6 @@
 mod agent_registry;
 mod app_config;
 mod attachment;
-mod auth;
 mod clipper;
 mod command;
 mod context_engine;

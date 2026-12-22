@@ -5,10 +5,10 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use forge_app::dto::ToolsOverview;
 use forge_app::{
-    AgentProviderResolver, AgentRegistry, AppConfigService, AuthService, CommandInfra,
-    CommandLoaderService, ConversationService, DataGenerationApp, EnvironmentInfra,
-    FileDiscoveryService, ForgeApp, GitApp, GrpcInfra, McpConfigManager, McpService,
-    ProviderAuthService, ProviderService, Services, User, UserUsage, Walker, WorkspaceService,
+    AgentProviderResolver, AgentRegistry, AppConfigService, CommandInfra, CommandLoaderService,
+    ConversationService, DataGenerationApp, EnvironmentInfra, FileDiscoveryService, ForgeApp,
+    GitApp, GrpcInfra, McpConfigManager, McpService, ProviderAuthService, ProviderService,
+    Services, Walker, WorkspaceService,
 };
 use forge_config::ForgeConfig;
 use forge_domain::{Agent, ConsoleWriter, *};
@@ -263,31 +263,6 @@ impl<
 
     async fn get_reasoning_effort(&self) -> anyhow::Result<Option<Effort>> {
         self.services.get_reasoning_effort().await
-    }
-
-    async fn user_info(&self) -> Result<Option<User>> {
-        let provider = self.get_default_provider().await?;
-        if let Some(api_key) = provider.api_key() {
-            let user_info = self.services.user_info(api_key.as_str()).await?;
-            return Ok(Some(user_info));
-        }
-        Ok(None)
-    }
-
-    async fn user_usage(&self) -> Result<Option<UserUsage>> {
-        let provider = self.get_default_provider().await?;
-        if let Some(api_key) = provider
-            .credential
-            .as_ref()
-            .and_then(|c| match &c.auth_details {
-                forge_domain::AuthDetails::ApiKey(key) => Some(key.as_str()),
-                _ => None,
-            })
-        {
-            let user_usage = self.services.user_usage(api_key).await?;
-            return Ok(Some(user_usage));
-        }
-        Ok(None)
     }
 
     async fn get_active_agent(&self) -> Option<AgentId> {

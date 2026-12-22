@@ -15,7 +15,6 @@ use crate::ForgeProviderAuthService;
 use crate::agent_registry::ForgeAgentRegistryService;
 use crate::app_config::ForgeAppConfigService;
 use crate::attachment::ForgeChatRequest;
-use crate::auth::ForgeAuthService;
 use crate::command::CommandLoaderService as ForgeCommandLoaderService;
 use crate::conversation::ForgeConversationService;
 use crate::discovery::ForgeDiscoveryService;
@@ -31,7 +30,6 @@ use crate::tool_services::{
 };
 
 type McpService<F> = ForgeMcpService<ForgeMcpManager<F>, F, <F as McpServerInfra>::Client>;
-type AuthService<F> = ForgeAuthService<F>;
 
 /// ForgeApp is the main application container that implements the App trait.
 /// It provides access to all core services required by the application.
@@ -76,7 +74,6 @@ pub struct ForgeServices<
     followup_service: Arc<ForgeFollowup<F>>,
     mcp_service: Arc<McpService<F>>,
     custom_instructions_service: Arc<ForgeCustomInstructionsService<F>>,
-    auth_service: Arc<AuthService<F>>,
     agent_registry_service: Arc<ForgeAgentRegistryService<F>>,
     command_loader_service: Arc<ForgeCommandLoaderService<F>>,
     policy_service: ForgePolicyService<F>,
@@ -115,7 +112,6 @@ impl<
         let attachment_service = Arc::new(ForgeChatRequest::new(infra.clone()));
         let suggestion_service = Arc::new(ForgeDiscoveryService::new(infra.clone()));
         let conversation_service = Arc::new(ForgeConversationService::new(infra.clone()));
-        let auth_service = Arc::new(ForgeAuthService::new(infra.clone()));
         let chat_service = Arc::new(ForgeProviderService::new(infra.clone()));
         let config_service = Arc::new(ForgeAppConfigService::new(infra.clone()));
         let file_create_service = Arc::new(ForgeFsWrite::new(infra.clone()));
@@ -161,7 +157,6 @@ impl<
             followup_service,
             mcp_service,
             custom_instructions_service,
-            auth_service,
             config_service,
             agent_registry_service,
             command_loader_service,
@@ -229,7 +224,6 @@ impl<
     type NetFetchService = ForgeFetch;
     type ShellService = ForgeShell<F>;
     type McpService = McpService<F>;
-    type AuthService = AuthService<F>;
     type AgentRegistry = ForgeAgentRegistryService<F>;
     type CommandLoaderService = ForgeCommandLoaderService<F>;
     type PolicyService = ForgePolicyService<F>;
@@ -307,10 +301,6 @@ impl<
 
     fn mcp_service(&self) -> &Self::McpService {
         &self.mcp_service
-    }
-
-    fn auth_service(&self) -> &Self::AuthService {
-        self.auth_service.as_ref()
     }
 
     fn agent_registry(&self) -> &Self::AgentRegistry {

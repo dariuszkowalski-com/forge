@@ -15,7 +15,6 @@ use reqwest::Response;
 use reqwest::header::HeaderMap;
 use url::Url;
 
-use crate::user::{User, UserUsage};
 use crate::{EnvironmentInfra, Walker};
 
 #[derive(Debug, Clone)]
@@ -452,12 +451,6 @@ pub trait ShellService: Send + Sync {
 }
 
 #[async_trait::async_trait]
-pub trait AuthService: Send + Sync {
-    async fn user_info(&self, api_key: &str) -> anyhow::Result<User>;
-    async fn user_usage(&self, api_key: &str) -> anyhow::Result<UserUsage>;
-}
-
-#[async_trait::async_trait]
 pub trait AgentRegistry: Send + Sync {
     /// Get the active agent ID
     async fn get_active_agent_id(&self) -> anyhow::Result<Option<AgentId>>;
@@ -561,7 +554,6 @@ pub trait Services: Send + Sync + 'static + Clone + EnvironmentInfra {
     type NetFetchService: NetFetchService;
     type ShellService: ShellService;
     type McpService: McpService;
-    type AuthService: AuthService;
     type AgentRegistry: AgentRegistry;
     type CommandLoaderService: CommandLoaderService;
     type PolicyService: PolicyService;
@@ -589,7 +581,6 @@ pub trait Services: Send + Sync + 'static + Clone + EnvironmentInfra {
     fn shell_service(&self) -> &Self::ShellService;
     fn mcp_service(&self) -> &Self::McpService;
     fn custom_instructions_service(&self) -> &Self::CustomInstructionsService;
-    fn auth_service(&self) -> &Self::AuthService;
     fn agent_registry(&self) -> &Self::AgentRegistry;
     fn command_loader_service(&self) -> &Self::CommandLoaderService;
     fn policy_service(&self) -> &Self::PolicyService;
@@ -885,17 +876,6 @@ impl<I: Services> CustomInstructionsService for I {
         self.custom_instructions_service()
             .get_custom_instructions()
             .await
-    }
-}
-
-#[async_trait::async_trait]
-impl<I: Services> AuthService for I {
-    async fn user_info(&self, api_key: &str) -> anyhow::Result<User> {
-        self.auth_service().user_info(api_key).await
-    }
-
-    async fn user_usage(&self, api_key: &str) -> anyhow::Result<UserUsage> {
-        self.auth_service().user_usage(api_key).await
     }
 }
 
