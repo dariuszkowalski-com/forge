@@ -120,6 +120,10 @@ impl<R: ChatRepository + ProviderRepository> ProviderService for ForgeProviderSe
         self.repository.models(provider).await
     }
 
+    async fn latest_models(&self, provider: Provider<Url>) -> Result<Vec<Model>> {
+        self.repository.latest_models(provider).await
+    }
+
     async fn get_all_providers(&self) -> Result<Vec<AnyProvider>> {
         let providers = self.repository.get_all_providers().await?;
 

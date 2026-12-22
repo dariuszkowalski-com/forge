@@ -159,6 +159,10 @@ impl<
     async fn models(&self, provider: Provider<Url>) -> anyhow::Result<Vec<Model>> {
         self.chat_repository.models(provider).await
     }
+
+    async fn latest_models(&self, provider: Provider<Url>) -> anyhow::Result<Vec<Model>> {
+        self.chat_repository.latest_models(provider).await
+    }
 }
 
 #[async_trait::async_trait]

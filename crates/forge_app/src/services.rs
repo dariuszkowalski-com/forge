@@ -161,7 +161,12 @@ pub trait ProviderService: Send + Sync {
         context: Context,
         provider: Provider<Url>,
     ) -> ResultStream<ChatCompletionMessage, anyhow::Error>;
+    /// Returns the provider's models, possibly from an earlier answer that is
+    /// then refreshed in the background.
     async fn models(&self, provider: Provider<Url>) -> anyhow::Result<Vec<Model>>;
+    /// Returns the models the provider serves now. An earlier answer is used only
+    /// when the provider is slow to respond.
+    async fn latest_models(&self, provider: Provider<Url>) -> anyhow::Result<Vec<Model>>;
     async fn get_provider(&self, id: forge_domain::ProviderId) -> anyhow::Result<Provider<Url>>;
     async fn get_all_providers(&self) -> anyhow::Result<Vec<AnyProvider>>;
     async fn upsert_credential(
@@ -594,6 +599,10 @@ impl<I: Services> ProviderService for I {
 
     async fn models(&self, provider: Provider<Url>) -> anyhow::Result<Vec<Model>> {
         self.provider_service().models(provider).await
+    }
+
+    async fn latest_models(&self, provider: Provider<Url>) -> anyhow::Result<Vec<Model>> {
+        self.provider_service().latest_models(provider).await
     }
 
     async fn get_provider(&self, id: forge_domain::ProviderId) -> anyhow::Result<Provider<Url>> {

@@ -327,7 +327,7 @@ impl<S: Services + EnvironmentInfra<Config = forge_config::ForgeConfig>> ForgeAp
         AllProviderModels::from_results(futures::future::join_all(futures).await)
     }
 
-    /// Refreshes the provider's credential and loads its models.
+    /// Refreshes the provider's credential and loads the models it serves now.
     async fn fetch_models(&self, provider: Provider<Url>) -> Result<Vec<Model>> {
         let provider = self
             .services
@@ -335,6 +335,6 @@ impl<S: Services + EnvironmentInfra<Config = forge_config::ForgeConfig>> ForgeAp
             .refresh_provider_credential(provider)
             .await?;
 
-        self.services.models(provider).await
+        self.services.latest_models(provider).await
     }
 }

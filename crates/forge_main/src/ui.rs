@@ -142,6 +142,17 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
         Ok(())
     }
 
+    /// Tells the user which providers answered with an empty model list. Written
+    /// to stderr for the same reason as [`Self::warn_provider_failures`].
+    fn warn_empty_providers(&mut self, providers: &[ProviderModels]) -> anyhow::Result<()> {
+        for provider in providers.iter().filter(|pm| pm.models.is_empty()) {
+            let title = TitleFormat::warning(provider.provider_id.to_string())
+                .sub_title("currently serves no models");
+            self.writeln_to_stderr(title.display().to_string())?;
+        }
+        Ok(())
+    }
+
     /// Helper to get provider for an optional agent, defaulting to the current
     /// active agent's provider
     async fn get_provider(&self, agent_id: Option<AgentId>) -> Result<Provider<Url>> {
@@ -1378,6 +1389,7 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
         self.spinner.stop(None)?;
         let AllProviderModels { models: mut all_provider_models, failures } = result?;
         self.warn_provider_failures(&failures)?;
+        self.warn_empty_providers(&all_provider_models)?;
 
         if all_provider_models.is_empty() {
             return Ok(());
@@ -2873,6 +2885,7 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
         self.spinner.stop(None)?;
         let AllProviderModels { models: mut all_provider_models, failures } = result?;
         self.warn_provider_failures(&failures)?;
+        self.warn_empty_providers(&all_provider_models)?;
 
         if all_provider_models.is_empty() {
             return Ok(None);

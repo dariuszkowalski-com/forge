@@ -97,7 +97,15 @@ pub trait ChatRepository: Send + Sync {
         context: Context,
         provider: Provider<Url>,
     ) -> ResultStream<ChatCompletionMessage, anyhow::Error>;
+    /// Returns the provider's models, possibly from an earlier answer that is
+    /// then refreshed in the background.
     async fn models(&self, provider: Provider<Url>) -> anyhow::Result<Vec<Model>>;
+    /// Returns the models the provider serves now. An earlier answer is used only
+    /// when the provider is slow to respond. Repositories that remember model
+    /// lists must override this.
+    async fn latest_models(&self, provider: Provider<Url>) -> anyhow::Result<Vec<Model>> {
+        self.models(provider).await
+    }
 }
 
 #[async_trait::async_trait]

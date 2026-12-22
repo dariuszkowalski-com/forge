@@ -261,6 +261,13 @@ mod tests {
             Ok(vec![])
         }
 
+        async fn latest_models(
+            &self,
+            _provider: Provider<Url>,
+        ) -> Result<Vec<forge_domain::Model>> {
+            Ok(vec![])
+        }
+
         async fn get_provider(&self, _id: ProviderId) -> Result<Provider<Url>> {
             Ok(Provider {
                 id: ProviderId::OPENAI,
