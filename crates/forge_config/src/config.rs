@@ -176,11 +176,6 @@ pub struct ForgeConfig {
     /// Maximum number of conversations shown in the conversation list.
     #[serde(default)]
     pub max_conversations: usize,
-    /// Base URL of the Forge services API used for semantic search and
-    /// indexing.
-    #[serde(default)]
-    #[dummy(expr = "\"https://api.forgecode.dev/api\".to_string()")]
-    pub services_url: String,
     /// Maximum number of file extensions included in the agent system prompt.
     #[serde(default)]
     pub max_extensions: usize,

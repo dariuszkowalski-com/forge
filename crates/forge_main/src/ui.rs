@@ -435,10 +435,6 @@ impl<A: API + ConsoleWriter + 'static, F: Fn(ForgeConfig) -> A + Send + Sync> UI
         tokio::spawn(async move { api.get_tools().await });
         let api = self.api.clone();
         tokio::spawn(async move { api.get_agent_infos().await });
-        let api = self.api.clone();
-        tokio::spawn(async move {
-            let _ = api.hydrate_channel();
-        });
     }
 
     async fn handle_generate_conversation_id(&mut self) -> Result<()> {

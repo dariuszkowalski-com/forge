@@ -265,11 +265,6 @@
         }
       ]
     },
-    "services_url": {
-      "description": "Base URL of the Forge services API used for semantic search and\nindexing.",
-      "type": "string",
-      "default": ""
-    },
     "session": {
       "description": "Default model and provider configuration used when not overridden by\nindividual agents.",
       "anyOf": [

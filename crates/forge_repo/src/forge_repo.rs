@@ -5,8 +5,8 @@ use std::sync::Arc;
 use bytes::Bytes;
 use forge_app::{
     AgentRepository, CommandInfra, DirectoryReaderInfra, EnvironmentInfra, FileDirectoryInfra,
-    FileInfoInfra, FileReaderInfra, FileRemoverInfra, FileWriterInfra, GrpcInfra, HttpInfra,
-    KVStore, McpServerInfra, StrategyFactory, UserInfra, WalkedFile, Walker, WalkerInfra,
+    FileInfoInfra, FileReaderInfra, FileRemoverInfra, FileWriterInfra, HttpInfra, KVStore,
+    McpServerInfra, StrategyFactory, UserInfra, WalkedFile, Walker, WalkerInfra,
 };
 use forge_config::ForgeConfig;
 use forge_domain::{
@@ -51,7 +51,6 @@ impl<
     F: EnvironmentInfra<Config = forge_config::ForgeConfig>
         + FileReaderInfra
         + FileWriterInfra
-        + GrpcInfra
         + HttpInfra,
 > ForgeRepo<F>
 {
@@ -524,16 +523,6 @@ impl<F: Send + Sync> forge_domain::ValidationRepository for ForgeRepo<F> {
         self.validation_repository
             .validate_file(path, content)
             .await
-    }
-}
-
-impl<F: GrpcInfra> GrpcInfra for ForgeRepo<F> {
-    fn channel(&self) -> anyhow::Result<tonic::transport::Channel> {
-        self.infra.channel()
-    }
-
-    fn hydrate(&self) {
-        self.infra.hydrate();
     }
 }
 

@@ -7,8 +7,7 @@ use forge_app::dto::ToolsOverview;
 use forge_app::{
     AgentProviderResolver, AgentRegistry, AppConfigService, CommandInfra, CommandLoaderService,
     ConversationService, DataGenerationApp, EnvironmentInfra, FileDiscoveryService, ForgeApp,
-    GitApp, GrpcInfra, McpConfigManager, McpService, ProviderAuthService, ProviderService,
-    Services, Walker,
+    GitApp, McpConfigManager, McpService, ProviderAuthService, ProviderService, Services, Walker,
 };
 use forge_config::ForgeConfig;
 use forge_domain::{Agent, ConsoleWriter, *};
@@ -47,7 +46,6 @@ impl ForgeAPI<ForgeServices<ForgeRepo<ForgeInfra>>, ForgeRepo<ForgeInfra>> {
     /// # Arguments
     /// * `cwd` - The working directory path for environment and file resolution
     /// * `config` - Pre-read application configuration (from startup)
-    /// * `services_url` - Pre-validated URL for the gRPC workspace server
     pub fn init(cwd: PathBuf, config: ForgeConfig) -> Self {
         let infra = Arc::new(ForgeInfra::new(cwd, config));
         let repo = Arc::new(ForgeRepo::new(infra.clone()));
@@ -64,10 +62,7 @@ impl ForgeAPI<ForgeServices<ForgeRepo<ForgeInfra>>, ForgeRepo<ForgeInfra>> {
 #[async_trait::async_trait]
 impl<
     A: Services + EnvironmentInfra<Config = forge_config::ForgeConfig>,
-    F: CommandInfra
-        + EnvironmentInfra<Config = forge_config::ForgeConfig>
-        + SkillRepository
-        + GrpcInfra,
+    F: CommandInfra + EnvironmentInfra<Config = forge_config::ForgeConfig> + SkillRepository,
 > API for ForgeAPI<A, F>
 {
     async fn discover(&self) -> Result<Vec<File>> {
@@ -366,11 +361,6 @@ impl<
     async fn mcp_auth_status(&self, server_url: &str) -> Result<String> {
         let env = self.services.get_environment().clone();
         Ok(forge_infra::mcp_auth_status(server_url, &env).await)
-    }
-
-    fn hydrate_channel(&self) -> Result<()> {
-        self.infra.hydrate();
-        Ok(())
     }
 }
 

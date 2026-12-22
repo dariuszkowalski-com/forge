@@ -79,16 +79,6 @@ tree-sitter-toml-ng.workspace = true
 tree-sitter-typescript.workspace = true
 tree-sitter-yaml.workspace = true
 
-# gRPC for codebase client
-tonic.workspace = true
-prost = "0.14.3"
-
-prost-types = "0.14.3"
-tonic-prost = "0.14.5"
-
-[build-dependencies]
-tonic-prost-build = "0.14.5"
-
 [dev-dependencies]
 forge_test_kit.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "time", "test-util"] }

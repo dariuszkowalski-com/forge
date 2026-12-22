@@ -6,8 +6,8 @@ use std::sync::Arc;
 use bytes::Bytes;
 use forge_app::{
     CommandInfra, DirectoryReaderInfra, EnvironmentInfra, FileDirectoryInfra, FileInfoInfra,
-    FileReaderInfra, FileRemoverInfra, FileWriterInfra, GrpcInfra, HttpInfra, McpServerInfra,
-    StrategyFactory, UserInfra, WalkerInfra,
+    FileReaderInfra, FileRemoverInfra, FileWriterInfra, HttpInfra, McpServerInfra, StrategyFactory,
+    UserInfra, WalkerInfra,
 };
 use forge_domain::{
     AuthMethod, CommandOutput, FileInfo as FileInfoData, McpServerConfig, ProviderId, URLParamSpec,
@@ -26,7 +26,6 @@ use crate::fs_read::ForgeFileReadService;
 use crate::fs_read_dir::ForgeDirectoryReaderService;
 use crate::fs_remove::ForgeFileRemoveService;
 use crate::fs_write::ForgeFileWriteService;
-use crate::grpc::ForgeGrpcClient;
 use crate::http::ForgeHttpInfra;
 use crate::inquire::ForgeInquire;
 use crate::mcp_client::ForgeMcpClient;
@@ -50,7 +49,6 @@ pub struct ForgeInfra {
     walker_service: Arc<ForgeWalkerService>,
     http_service: Arc<ForgeHttpInfra<ForgeFileWriteService>>,
     strategy_factory: Arc<ForgeAuthStrategyFactory>,
-    grpc_client: Arc<ForgeGrpcClient>,
     output_printer: Arc<StdConsoleWriter>,
 }
 
@@ -63,7 +61,6 @@ impl ForgeInfra {
     ///   resolution
     /// * `config` - Pre-read application configuration; used only at
     ///   construction time to initialize infrastructure services
-    /// * `services_url` - Pre-validated URL for the gRPC workspace server
     pub fn new(cwd: PathBuf, config: forge_config::ForgeConfig) -> Self {
         let env = to_environment(cwd.clone());
         let config_infra = Arc::new(ForgeEnvironmentInfra::new(cwd, config.clone()));
@@ -82,7 +79,6 @@ impl ForgeInfra {
                 .map(|c| c.max_parallel_file_reads)
                 .unwrap_or(4),
         ));
-        let grpc_client = Arc::new(ForgeGrpcClient::new(config.services_url.clone()));
         let output_printer = Arc::new(StdConsoleWriter::default());
 
         Self {
@@ -102,7 +98,6 @@ impl ForgeInfra {
             walker_service: Arc::new(ForgeWalkerService::new()),
             strategy_factory: Arc::new(ForgeAuthStrategyFactory::new(env.clone())),
             http_service,
-            grpc_client,
             output_printer,
         }
     }
@@ -356,16 +351,6 @@ impl StrategyFactory for ForgeInfra {
     ) -> anyhow::Result<Self::Strategy> {
         self.strategy_factory
             .create_auth_strategy(provider_id, method, required_params)
-    }
-}
-
-impl GrpcInfra for ForgeInfra {
-    fn channel(&self) -> anyhow::Result<tonic::transport::Channel> {
-        self.grpc_client.channel()
-    }
-
-    fn hydrate(&self) {
-        self.grpc_client.hydrate();
     }
 }
 
