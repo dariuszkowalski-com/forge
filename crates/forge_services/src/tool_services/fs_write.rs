@@ -52,7 +52,7 @@ impl<
         let path = Path::new(&path);
         assert_absolute_path(path)?;
 
-        // Validate file syntax using remote validation API (graceful failure)
+        // Validate file syntax (graceful failure)
         let errors = self
             .infra
             .validate_file(path, &content)

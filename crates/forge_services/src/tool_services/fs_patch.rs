@@ -521,7 +521,7 @@ impl<
         // Compute hash of the final file content
         let content_hash = compute_hash(&current_content);
 
-        // Validate file syntax using remote validation API (graceful failure)
+        // Validate file syntax (graceful failure)
         let errors = self
             .infra
             .validate_file(path, &current_content)
@@ -583,7 +583,7 @@ impl<
         // Compute hash of the final file content
         let content_hash = compute_hash(&current_content);
 
-        // Validate file syntax using remote validation API (graceful failure)
+        // Validate file syntax (graceful failure)
         let errors = self
             .infra
             .validate_file(path, &current_content)

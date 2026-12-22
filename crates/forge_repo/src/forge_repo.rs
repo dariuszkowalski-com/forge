@@ -31,7 +31,7 @@ use crate::fs_snap::ForgeFileSnapshotService;
 use crate::fuzzy_search::ForgeFuzzySearchRepository;
 use crate::provider::{ForgeChatRepository, ForgeProviderRepository};
 use crate::skill::ForgeSkillRepository;
-use crate::validation::ForgeValidationRepository;
+use crate::validation::LocalValidationRepository;
 
 /// Repository layer that implements all domain repository traits
 ///
@@ -48,7 +48,7 @@ pub struct ForgeRepo<F> {
     codebase_repo: Arc<ForgeContextEngineRepository<F>>,
     agent_repository: Arc<ForgeAgentRepository<F>>,
     skill_repository: Arc<ForgeSkillRepository<F>>,
-    validation_repository: Arc<ForgeValidationRepository<F>>,
+    validation_repository: LocalValidationRepository,
     fuzzy_search_repository: Arc<ForgeFuzzySearchRepository<F>>,
 }
 
@@ -81,7 +81,7 @@ impl<
         let codebase_repo = Arc::new(ForgeContextEngineRepository::new(infra.clone()));
         let agent_repository = Arc::new(ForgeAgentRepository::new(infra.clone()));
         let skill_repository = Arc::new(ForgeSkillRepository::new(infra.clone()));
-        let validation_repository = Arc::new(ForgeValidationRepository::new(infra.clone()));
+        let validation_repository = LocalValidationRepository;
         let fuzzy_search_repository = Arc::new(ForgeFuzzySearchRepository::new(infra.clone()));
         Self {
             infra,
@@ -602,7 +602,7 @@ impl<F: GrpcInfra + Send + Sync> forge_domain::WorkspaceIndexRepository for Forg
 }
 
 #[async_trait::async_trait]
-impl<F: GrpcInfra + Send + Sync> forge_domain::ValidationRepository for ForgeRepo<F> {
+impl<F: Send + Sync> forge_domain::ValidationRepository for ForgeRepo<F> {
     async fn validate_file(
         &self,
         path: impl AsRef<std::path::Path> + Send,

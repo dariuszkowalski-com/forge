@@ -194,7 +194,7 @@ pub trait SkillRepository: Send + Sync {
 /// Repository for validating file syntax
 ///
 /// This repository provides operations for validating the syntax of source
-/// code files using remote validation services.
+/// code files on the local machine.
 #[async_trait::async_trait]
 pub trait ValidationRepository: Send + Sync {
     /// Validates the syntax of a single file
@@ -205,9 +205,9 @@ pub trait ValidationRepository: Send + Sync {
     /// * `content` - Content of the file to validate
     ///
     /// # Returns
-    /// * `Ok(vec![])` - File is valid or file type is not supported by backend
+    /// * `Ok(vec![])` - File is valid or file type is not supported
     /// * `Ok(errors)` - Validation failed with list of syntax errors
-    /// * `Err(_)` - Communication error with validation service
+    /// * `Err(_)` - Validation could not be performed
     async fn validate_file(
         &self,
         path: impl AsRef<std::path::Path> + Send,
