@@ -175,13 +175,6 @@
       "default": 0,
       "minimum": 0
     },
-    "max_sem_search_results": {
-      "description": "Maximum number of candidate results returned from the initial semantic\nsearch vector query.",
-      "type": "integer",
-      "format": "uint",
-      "default": 0,
-      "minimum": 0
-    },
     "max_stdout_line_chars": {
       "description": "Maximum number of characters per line in shell command output.",
       "type": "integer",
@@ -271,13 +264,6 @@
           "type": "null"
         }
       ]
-    },
-    "sem_search_top_k": {
-      "description": "Number of top results retained after re-ranking in semantic search.",
-      "type": "integer",
-      "format": "uint",
-      "default": 0,
-      "minimum": 0
     },
     "services_url": {
       "description": "Base URL of the Forge services API used for semantic search and\nindexing.",
@@ -839,11 +825,6 @@
           "description": "LLM provider for chat completions.",
           "type": "string",
           "const": "llm"
-        },
-        {
-          "description": "Context engine provider for code indexing and search.",
-          "type": "string",
-          "const": "context_engine"
         }
       ]
     },

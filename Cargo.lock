@@ -2654,7 +2654,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-recursion",
- "async-stream",
  "async-trait",
  "backon",
  "base64 0.23.1",
@@ -2671,7 +2670,6 @@ dependencies = [
  "forge_eventsource",
  "forge_fs",
  "forge_snaps",
- "forge_stream",
  "forge_test_kit",
  "futures",
  "glob",

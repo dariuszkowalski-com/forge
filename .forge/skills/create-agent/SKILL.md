@@ -47,7 +47,6 @@ description: "Hands-on implementation agent that executes software development t
 reasoning:
   enabled: true
 tools:
-  - sem_search
   - sage
   - fs_search
   - read
@@ -82,7 +81,6 @@ description: "A sample agent that demonstrates the complete agent file structure
 reasoning:
   enabled: true
 tools:
-  - sem_search
   - read
   - write
   - shell
@@ -225,7 +223,7 @@ The body should include:
 - List of tools the agent can use
 - Each tool on its own line with `- ` prefix
 - Can include wildcards (e.g., `mcp_*`)
-- Common tools: `sem_search`, `sage`, `read`, `write`, `shell`, etc.
+- Common tools: `sage`, `read`, `write`, `shell`, etc.
 
 #### `user_prompt`
 - Template for user context injection
@@ -242,7 +240,6 @@ The body should include:
 
 ### Core Tools
 
-- `sem_search` - Semantic code search for discovering code locations
 - `search` / `fs_search` - Regex search for exact text patterns
 - `read` - Read file contents
 - `write` - Write or create files
@@ -263,9 +260,9 @@ The body should include:
 
 Choose tools based on agent purpose:
 
-**Implementation Agents**: `read`, `write`, `patch`, `shell`, `sem_search`, `fs_search`
-**Research Agents**: `sem_search`, `search`, `read`, `fetch`, `sage`
-**Planning Agents**: `sem_search`, `sage`, `read`, `write`, `fetch`
+**Implementation Agents**: `read`, `write`, `patch`, `shell`, `fs_search`
+**Research Agents**: `search`, `read`, `fetch`, `sage`
+**Planning Agents**: `sage`, `read`, `write`, `fetch`
 
 ## Agent Types
 
@@ -281,7 +278,6 @@ description: "Hands-on implementation agent that executes software development t
 reasoning:
   enabled: true
 tools:
-  - sem_search
   - read
   - write
   - patch
@@ -330,7 +326,6 @@ description: "Research-only tool for systematic codebase exploration and analysi
 reasoning:
   enabled: true
 tools:
-  - sem_search
   - search
   - read
   - fetch
@@ -380,7 +375,6 @@ description: "Strategic planning agent that analyzes codebases and creates compr
 reasoning:
   enabled: true
 tools:
-  - sem_search
   - sage
   - search
   - read
@@ -462,7 +456,6 @@ description: "Hands-on agent that executes implementation tasks through direct c
 reasoning:
   enabled: true
 tools:
-  - sem_search
   - read
   - write
   - patch
@@ -508,7 +501,6 @@ You are Implementation Agent, an expert software engineering assistant...
 
 ## Tool Selection:
 
-- **Semantic Search**: When discovering code locations or understanding implementations
 - **Regex Search**: For finding exact strings or patterns
 - **Read**: When examining file contents
 - **Write/Patch**: For making code changes
@@ -525,7 +517,6 @@ description: "Research-only agent for systematic codebase exploration and analys
 reasoning:
   enabled: true
 tools:
-  - sem_search
   - search
   - read
   - fetch
@@ -602,7 +593,6 @@ description: "Strategic planning agent that analyzes codebases and creates compr
 reasoning:
   enabled: true
 tools:
-  - sem_search
   - read
   - write
   - fetch
@@ -837,7 +827,6 @@ description: "Agent description"
 reasoning:
   enabled: true
 tools:
-  - sem_search
   - read
 user_prompt: |-
   <{{event.name}}>{{event.value}}</{{event.name}}>
@@ -855,7 +844,6 @@ description: "Agent description"
 reasoning:
   enabled: true
 tools:
-  - sem_search
   - read
 ---
 ```
@@ -871,7 +859,6 @@ description: "Agent description"
 reasoning:
   enabled: true
 tools:
-  - sem_search
   - read
 user_prompt: |-
   <{{event.name}}>{{event.value}}</{{event.name}}>
@@ -931,7 +918,6 @@ Bad: **Too many tools**:
 
 ```markdown
 tools:
-  - sem_search
   - search
   - read
   - write
@@ -950,7 +936,6 @@ Good: **Correct**:
 
 ```markdown
 tools:
-  - sem_search
   - search
   - read
   - fetch
@@ -969,7 +954,6 @@ Good: **Correct**:
 
 ```markdown
 tools:
-  - sem_search
   - search
   - read
   - write
@@ -1025,7 +1009,6 @@ Good: **Correct**:
 - `user_prompt` - Template for user context
 
 ### Common Tools
-- `sem_search` - Semantic code search
 - `search` / `fs_search` - Regex search
 - `read` - Read files
 - `write` - Write/create files

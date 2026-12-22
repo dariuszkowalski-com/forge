@@ -7,7 +7,7 @@ use forge_app::{
 };
 use forge_domain::{
     ChatRepository, ConversationRepository, ProviderRepository, SkillRepository,
-    SnapshotRepository, ValidationRepository, WorkspaceIndexRepository,
+    SnapshotRepository, ValidationRepository,
 };
 
 use crate::ForgeProviderAuthService;
@@ -17,7 +17,6 @@ use crate::attachment::ForgeChatRequest;
 use crate::command::CommandLoaderService as ForgeCommandLoaderService;
 use crate::conversation::ForgeConversationService;
 use crate::discovery::ForgeDiscoveryService;
-use crate::fd::FdDefault;
 use crate::instructions::ForgeCustomInstructionsService;
 use crate::mcp::{ForgeMcpManager, ForgeMcpService};
 use crate::policy::ForgePolicyService;
@@ -35,7 +34,7 @@ type McpService<F> = ForgeMcpService<ForgeMcpManager<F>, F, <F as McpServerInfra
 ///
 /// Type Parameters:
 /// - F: The infrastructure implementation that provides core services like
-///   environment, file reading, vector indexing, and embedding.
+///   environment access and file reading.
 /// - R: The repository implementation that provides data persistence
 #[derive(Clone)]
 pub struct ForgeServices<
@@ -48,7 +47,6 @@ pub struct ForgeServices<
         + KVStore
         + ChatRepository
         + ProviderRepository
-        + WorkspaceIndexRepository
         + AgentRepository
         + SkillRepository
         + ValidationRepository,
@@ -77,7 +75,6 @@ pub struct ForgeServices<
     command_loader_service: Arc<ForgeCommandLoaderService<F>>,
     policy_service: ForgePolicyService<F>,
     provider_auth_service: ForgeProviderAuthService<F>,
-    workspace_service: Arc<crate::context_engine::ForgeWorkspaceService<F, FdDefault<F>>>,
     skill_service: Arc<ForgeSkillFetch<F>>,
     infra: Arc<F>,
 }
@@ -98,7 +95,6 @@ impl<
         + ChatRepository
         + ProviderRepository
         + KVStore
-        + WorkspaceIndexRepository
         + AgentRepository
         + SkillRepository
         + ValidationRepository,
@@ -130,11 +126,6 @@ impl<
         let command_loader_service = Arc::new(ForgeCommandLoaderService::new(infra.clone()));
         let policy_service = ForgePolicyService::new(infra.clone());
         let provider_auth_service = ForgeProviderAuthService::new(infra.clone());
-        let discovery = Arc::new(FdDefault::new(infra.clone()));
-        let workspace_service = Arc::new(crate::context_engine::ForgeWorkspaceService::new(
-            infra.clone(),
-            discovery,
-        ));
         let skill_service = Arc::new(ForgeSkillFetch::new(infra.clone()));
 
         Self {
@@ -161,7 +152,6 @@ impl<
             command_loader_service,
             policy_service,
             provider_auth_service,
-            workspace_service,
             skill_service,
             chat_service,
             infra,
@@ -191,7 +181,6 @@ impl<
         + AgentRepository
         + SkillRepository
         + StrategyFactory
-        + WorkspaceIndexRepository
         + ValidationRepository
         + Clone
         + 'static,
@@ -225,7 +214,6 @@ impl<
     type CommandLoaderService = ForgeCommandLoaderService<F>;
     type PolicyService = ForgePolicyService<F>;
     type ProviderService = ForgeProviderService<F>;
-    type WorkspaceService = crate::context_engine::ForgeWorkspaceService<F, FdDefault<F>>;
     type SkillFetchService = ForgeSkillFetch<F>;
 
     fn config_service(&self) -> &Self::AppConfigService {
@@ -312,10 +300,6 @@ impl<
         &self.policy_service
     }
 
-    fn workspace_service(&self) -> &Self::WorkspaceService {
-        &self.workspace_service
-    }
-
     fn image_read_service(&self) -> &Self::ImageReadService {
         &self.image_read_service
     }
@@ -338,7 +322,6 @@ impl<
         + KVStore
         + ChatRepository
         + ProviderRepository
-        + WorkspaceIndexRepository
         + AgentRepository
         + SkillRepository
         + ValidationRepository

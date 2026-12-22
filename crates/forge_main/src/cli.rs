@@ -130,9 +130,6 @@ pub enum TopLevelCommand {
     #[command(aliases = ["command", "commands"])]
     Cmd(CmdCommandGroup),
 
-    /// Manage workspaces for semantic search.
-    Workspace(WorkspaceCommandGroup),
-
     /// Process JSONL data through LLM with schema-constrained tools.
     Data(DataCommandGroup),
 
@@ -305,100 +302,6 @@ pub enum AgentCommand {
     List,
 }
 
-/// Command group for workspace management.
-#[derive(Parser, Debug, Clone)]
-pub struct WorkspaceCommandGroup {
-    #[command(subcommand)]
-    pub command: WorkspaceCommand,
-}
-
-#[derive(Subcommand, Debug, Clone)]
-pub enum WorkspaceCommand {
-    /// Synchronize a directory for semantic search.
-    Sync {
-        /// Path to the directory to sync
-        #[arg(default_value = ".")]
-        path: PathBuf,
-
-        /// Automatically initialize the workspace before syncing if it has not
-        /// been initialized yet.
-        #[arg(long)]
-        init: bool,
-    },
-    /// List all workspaces.
-    List {
-        /// Output in machine-readable format
-        #[arg(short, long)]
-        porcelain: bool,
-    },
-
-    /// Query the workspace.
-    Query {
-        /// Search query.
-        query: String,
-
-        /// Path to the directory to index (used when no subcommand is
-        /// provided).
-        #[arg(default_value = ".")]
-        path: PathBuf,
-
-        /// Maximum number of results to return.
-        #[arg(short, long, default_value = "10")]
-        limit: usize,
-
-        /// Number of highest probability tokens to consider (1-1000).
-        #[arg(long)]
-        top_k: Option<u32>,
-
-        /// Describe your intent or goal to filter results for relevance.
-        #[arg(long, short = 'r')]
-        use_case: String,
-
-        /// Filter results to files starting with this prefix.
-        #[arg(long)]
-        starts_with: Option<String>,
-
-        /// Filter results to files ending with this suffix.
-        #[arg(long)]
-        ends_with: Option<String>,
-    },
-
-    /// Show workspace information for an indexed directory.
-    Info {
-        /// Path to the directory to get information for
-        #[arg(default_value = ".")]
-        path: PathBuf,
-    },
-
-    /// Delete one or more workspaces.
-    Delete {
-        /// Workspace IDs to delete
-        workspace_ids: Vec<String>,
-    },
-
-    /// Show sync status of all files in the workspace.
-    Status {
-        /// Path to the directory to check status for
-        #[arg(default_value = ".")]
-        path: PathBuf,
-
-        /// Output in machine-readable format
-        #[arg(short, long)]
-        porcelain: bool,
-    },
-
-    /// Initialize an empty workspace for the provided directory
-    Init {
-        /// Path to the directory to initialize as a workspace
-        #[arg(default_value = ".")]
-        path: PathBuf,
-
-        /// Automatically confirm initialization without prompting
-        #[arg(short = 'y', long)]
-        yes: bool,
-    },
-}
-
 /// Command group for listing resources.
 #[derive(Parser, Debug, Clone)]
 pub struct ListCommandGroup {
@@ -423,7 +326,7 @@ pub enum ListCommand {
     /// List available API providers.
     #[command(alias = "providers")]
     Provider {
-        /// Filter providers by type (e.g., llm, context_engine). Can be
+        /// Filter providers by type (e.g., llm). Can be
         /// specified multiple times.
         #[arg(long = "type", short = 't')]
         types: Vec<forge_domain::ProviderType>,
@@ -837,7 +740,7 @@ pub enum ProviderCommand {
 
     /// List available providers.
     List {
-        /// Filter providers by type (e.g., llm, context_engine). Can be
+        /// Filter providers by type (e.g., llm). Can be
         /// specified multiple times.
         #[arg(long = "type", short = 't')]
         types: Vec<forge_domain::ProviderType>,
