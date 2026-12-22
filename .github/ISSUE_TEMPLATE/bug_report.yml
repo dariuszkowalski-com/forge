@@ -100,9 +100,6 @@ body:
       label: Installation Method
       description: How did you install Forge?
       options:
-        - npx forgecode@latest
-        - npm install -g forgecode
-        - curl -fsSL https://forgecode.dev/cli | sh
         - Built from source
         - Other
     validations:

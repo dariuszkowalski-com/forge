@@ -2,7 +2,6 @@ use gh_workflow::generate::Generate;
 use gh_workflow::*;
 
 use crate::jobs::{self, ReleaseBuilderJob};
-use crate::steps::setup_protoc;
 
 /// Generate the main CI workflow
 pub fn generate_ci_workflow() {
@@ -10,7 +9,6 @@ pub fn generate_ci_workflow() {
     let build_job = Job::new("Build and Test")
         .permissions(Permissions::default().contents(Level::Read))
         .add_step(Step::new("Checkout Code").uses("actions", "checkout", "v6"))
-        .add_step(setup_protoc())
         .add_step(Step::toolchain().add_stable())
         .add_step(Step::new("Install cargo-llvm-cov").run("cargo install cargo-llvm-cov"))
         .add_step(
@@ -23,7 +21,6 @@ pub fn generate_ci_workflow() {
         .name("Performance: zsh rprompt")
         .permissions(Permissions::default().contents(Level::Read))
         .add_step(Step::new("Checkout Code").uses("actions", "checkout", "v6"))
-        .add_step(setup_protoc())
         .add_step(Step::toolchain().add_stable())
         .add_step(
             Step::new("Run performance benchmark")

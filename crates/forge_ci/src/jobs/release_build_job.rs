@@ -2,7 +2,6 @@ use derive_setters::Setters;
 use gh_workflow::*;
 
 use crate::release_matrix::ReleaseMatrix;
-use crate::steps::setup_protoc;
 
 #[derive(Clone, Default, Setters)]
 #[setters(strip_option, into)]
@@ -39,11 +38,6 @@ impl From<ReleaseBuilderJob> for Job {
                     .pull_requests(Level::Write),
             )
             .add_step(Step::new("Checkout Code").uses("actions", "checkout", "v6"))
-            // Install protobuf compiler for non-cross builds
-            // Cross builds install protoc via Cross.toml pre-build commands
-            .add_step(
-                setup_protoc().if_condition(Expression::new("${{ matrix.cross == 'false' }}")),
-            )
             // Install Rust with cross-compilation target
             .add_step(
                 Step::new("Setup Cross Toolchain")
@@ -66,9 +60,6 @@ impl From<ReleaseBuilderJob> for Job {
                     )),
             )
             // Build release binary
-            // Note: protoc is installed via:
-            // - arduino/setup-protoc action for non-cross builds
-            // - Cross.toml pre-build commands for cross builds (apt-get install protobuf-compiler)
             .add_step(
                 Step::new("Build Binary")
                     .uses("ClementTsang", "cargo-action", "v0.0.7")
@@ -77,7 +68,6 @@ impl From<ReleaseBuilderJob> for Job {
                     .add_with(("use-cross", "${{ matrix.cross }}"))
                     .add_with(("cross-version", "0.2.5"))
                     .add_env(("RUSTFLAGS", "${{ env.RUSTFLAGS }}"))
-                    .add_env(("POSTHOG_API_SECRET", "${{secrets.POSTHOG_API_SECRET}}"))
                     .add_env(("APP_VERSION", value.version.to_string())),
             );
 

@@ -16,9 +16,8 @@ impl ConfigWriter {
     /// Serializes and writes the configuration to `path`, creating all parent
     /// directories recursively if they do not already exist.
     ///
-    /// The output includes a leading `$schema` key pointing to the Forge
-    /// configuration JSON schema, which enables editor validation and
-    /// auto-complete.
+    /// No `$schema` URL is written, so opening the file in an editor does not
+    /// cause a remote download.
     ///
     /// # Errors
     ///
@@ -30,10 +29,8 @@ impl ConfigWriter {
         }
 
         let config_toml = toml_edit::ser::to_string_pretty(&self.config)?;
-        let contents =
-            format!("\"$schema\" = \"https://forgecode.dev/schema.json\"\n\n{config_toml}");
 
-        std::fs::write(path, contents)?;
+        std::fs::write(path, config_toml)?;
 
         Ok(())
     }

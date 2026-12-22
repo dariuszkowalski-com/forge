@@ -62,7 +62,6 @@
               pkgs.nasm
               pkgs.perl
               pkgs.pkg-config
-              pkgs.protobuf
             ];
 
             buildInputs =
@@ -80,8 +79,6 @@
                 pkgs.apple-sdk
               ];
 
-            PROTOC = "${pkgs.protobuf}/bin/protoc";
-            PROTOC_INCLUDE = "${pkgs.protobuf}/include";
             APP_VERSION = "0.1.0-dev";
 
             doCheck = false;
@@ -129,7 +126,6 @@
                 pkgs.nasm
                 pkgs.perl
                 pkgs.pkg-config
-                pkgs.protobuf
                 pkgs.rust-analyzer
                 pkgs.rustc
                 pkgs.rustfmt
@@ -150,8 +146,6 @@
                 pkgs.darwin.apple_sdk.frameworks.Foundation
               ];
 
-            PROTOC = "${pkgs.protobuf}/bin/protoc";
-            PROTOC_INCLUDE = "${pkgs.protobuf}/include";
             APP_VERSION = "0.1.0-dev";
           };
         });

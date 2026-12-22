@@ -1,7 +1,7 @@
 <h1 align="center">⚒️ Forge: AI-Enhanced Terminal Development Environment</h1>
 <p align="center">A comprehensive coding agent that integrates AI capabilities with your development environment</p>
 
-<p align="center"><code>curl -fsSL https://forgecode.dev/cli | sh</code></p>
+<p align="center"><code>cargo install --locked --path crates/forge_main</code></p>
 
 [![CI Status](https://img.shields.io/github/actions/workflow/status/tailcallhq/forgecode/ci.yml?style=for-the-badge)](https://github.com/tailcallhq/forgecode/actions)
 [![GitHub Release](https://img.shields.io/github/v/release/tailcallhq/forgecode?style=for-the-badge)](https://github.com/tailcallhq/forgecode/releases)
@@ -53,10 +53,10 @@
 
 ## Quickstart
 
-To get started with Forge, run the command below:
+To get started with Forge, build it from a checkout of this repository:
 
 ```bash
-curl -fsSL https://forgecode.dev/cli | sh
+cargo install --locked --path crates/forge_main
 ```
 
 On first run, Forge will guide you through setting up your AI provider credentials using the interactive login flow. Alternatively, you can configure providers beforehand:
@@ -1074,12 +1074,13 @@ For comprehensive documentation on all features and capabilities, please visit t
 
 ## Installation
 
-```bash
-# YOLO
-curl -fsSL https://forgecode.dev/cli | sh
+This version has no telemetry, no Forge Services connection and no automatic updates. The upstream installer and packages provide a different build, so build from a checkout of this repository:
 
-# Package managers
-nix run github:tailcallhq/forgecode # for latest dev branch
+```bash
+cargo install --locked --path crates/forge_main
+
+# or with Nix
+nix run .
 ```
 
 ---
