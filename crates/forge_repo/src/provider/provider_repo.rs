@@ -903,6 +903,60 @@ mod tests {
     }
 
     #[test]
+    fn test_zai_coding_multimodal_models() {
+        let fixture = get_provider_configs();
+        let config = fixture
+            .iter()
+            .find(|c| c.id == ProviderId::ZAI_CODING)
+            .unwrap();
+        let Some(Models::Hardcoded(models)) = config.models.as_ref() else {
+            unreachable!("zai_coding models should be hardcoded")
+        };
+
+        let actual: Vec<_> = models
+            .iter()
+            .filter(|m| ["glm-5.4", "glm-5.3-flash"].contains(&m.id.as_str()))
+            .map(|m| {
+                (
+                    m.id.as_str(),
+                    m.name.as_deref(),
+                    m.context_length,
+                    m.tools_supported,
+                    m.supports_parallel_tool_calls,
+                    m.supports_reasoning,
+                    m.input_modalities.clone(),
+                )
+            })
+            .collect();
+
+        let modalities = vec![
+            forge_domain::InputModality::Text,
+            forge_domain::InputModality::Image,
+        ];
+        let expected = vec![
+            (
+                "glm-5.4",
+                Some("GLM-5.4"),
+                Some(1_000_000),
+                Some(true),
+                Some(true),
+                Some(true),
+                modalities.clone(),
+            ),
+            (
+                "glm-5.3-flash",
+                Some("GLM-5.3 Flash"),
+                Some(1_000_000),
+                Some(true),
+                Some(true),
+                Some(true),
+                modalities,
+            ),
+        ];
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
     fn test_neuralwatt_config() {
         let configs = get_provider_configs();
         let config = configs
